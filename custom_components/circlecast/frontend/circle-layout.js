@@ -1,0 +1,327 @@
+// Text layout of the round pager display, shared by the backend (fit check) and the
+// send/admin pages (live preview). Mirrors firmware/src/display.cpp: every line gets as
+// much width as the circle allows at its height, long words are hyphenated, and the text
+// falls back from 20 px to 14 px. Font metrics are those of the JetBrains Mono VLW fonts.
+// The emojis are pictures two characters wide; one emoji alone is drawn big (firmware/src/emoji.cpp):
+// ten Twemoji for everyone and two CircleCast circles only the admin can send. Other characters
+// the pager has no glyph for are not allowed.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.CircleLayout = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  const FONTS = {
+    20: { size: 20, advance: 12, height: 27 },
+    14: { size: 14, advance: 8, height: 20 },
+  };
+  const RADIUS = 116;            // display radius 120 minus margin
+  const HEADER_Y = 30;           // own dot / "Durchsage" on top
+  const OWN_DOT_R = 4;           // teal dot on the sender's own pager (firmware: showOwnMessage)
+  const COLORS = { text: '#ffffff', own: '#1d9e75', announce: '#ef9f27', error: '#ff0000' };
+
+  // Same order and characters as firmware/tools/make_emoji.py. Pictures: /api/assets/emoji-<name>.svg (see setAssetBase)
+  // Twemoji graphics (c) Twitter, Inc and other contributors, CC-BY 4.0 (brand/emoji/twemoji).
+  // admin: only the admin page offers it and the backend refuses it from the send page; every pager shows it.
+  const EMOJIS = [
+    { char: '\u{1F6A8}', name: 'siren', label: 'Blaulicht' },
+    { char: '\u{1F338}', name: 'blossom', label: 'Kirschblüte' },
+    { char: '\u2764', name: 'heart', label: 'Herz' },
+    { char: '\u{1F389}', name: 'party', label: 'Party' },
+    { char: '\u{1F602}', name: 'laugh', label: 'Tränen lachen' },
+    { char: '\u{1F4D6}', name: 'book', label: 'Buch' },
+    { char: '\u{1F355}', name: 'pizza', label: 'Pizza' },
+    { char: '\u2600', name: 'sun', label: 'Sonne' },
+    { char: '\u{1F62D}', name: 'sob', label: 'Weinen' },
+    { char: '\u2615', name: 'coffee', label: 'Kaffee' },
+    { char: '\u2B55', name: 'circle-client', label: 'Client Circle', admin: true },
+    { char: '\uE000', name: 'circle-admin', label: 'Admin Circle', admin: true },
+  ];
+  // Shown as a picture on the phone only with the variation selector (❤️ / ☀️, not ❤ / ☀)
+  const NEEDS_VS16 = new Set(['\u2764', '\u2600']);
+  const EMOJI = new Map(EMOJIS.map((e) => [e.char, e]));
+  const EMOJI_PX = { 20: 22, 14: 16, big: 112 };
+
+  // Characters in the pager fonts (firmware/tools/make_vlw.py, CHARSET)
+  const GLYPHS = new Set([0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E, 0x2022, 0x2026, 0x20AC]);
+  const hasGlyph = (ch) => {
+    const cp = ch.codePointAt(0);
+    return ch === '\n' || (cp >= 0x20 && cp < 0x7F) || (cp >= 0xA0 && cp < 0x100) || GLYPHS.has(cp) || EMOJI.has(ch);
+  };
+
+  // Same cleanup as the backend: single spaces, at most one empty line, no blanks at line ends
+  function normalize(text) {
+    return String(text ?? '')
+      .replace(/[\uFE0E\uFE0F]/g, '')               // variation selectors (❤️ = ❤ + U+FE0F)
+      .replace(/\r\n?/g, '\n')
+      .split('\n').map((line) => line.replace(/\s+/g, ' ').trim()).join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  const length = (text) => [...text].length;
+  const cells = (ch) => (EMOJI.has(ch) ? 2 : 1);
+  const width = (text, font) => [...text].reduce((w, ch) => w + cells(ch), 0) * font.advance;
+
+  // Characters that can't be sent (each once, in order): no glyph on the pager, and for everyone
+  // but the admin also the admin-only emojis. They get the same message as any other such character.
+  function unsupported(text, { admin = false } = {}) {
+    return [...new Set([...normalize(text)].filter((ch) => !hasGlyph(ch) || (!admin && EMOJI.get(ch)?.admin)))];
+  }
+
+  // The emojis someone may send: all for the admin, the others without the admin-only ones
+  const emojisFor = (admin) => EMOJIS.filter((e) => admin || !e.admin);
+
+  // The emoji if the text is exactly one of them, else null
+  function emojiOnly(text) {
+    const t = normalize(text);
+    return EMOJI.has(t) ? t : null;
+  }
+
+  function chordWidth(yCenter, halfHeight) {
+    const d = Math.abs(yCenter) + halfHeight;
+    if (d >= RADIUS) return 0;
+    return Math.trunc(2 * Math.sqrt(RADIUS * RADIUS - d * d)) - 8;
+  }
+
+  // Tries to set the text in exactly n lines. Returns the lines or null.
+  function layoutLines(text, n, yShift, font) {
+    const lh = font.height + 4, half = Math.trunc(font.height / 2);
+    const words = [];
+    for (const part of text.split(/(\n)/)) {
+      if (part === '\n') words.push('\n');
+      else words.push(...part.split(' ').filter(Boolean));
+    }
+    const lines = [];
+    let wi = 0;
+    for (let li = 0; li < n; li++) {
+      const cap = chordWidth(Math.trunc((li * 2 - (n - 1)) * lh / 2) + yShift, half);
+      let line = '';
+      while (wi < words.length) {
+        const cur = words[wi];
+        if (cur === '\n') { wi++; break; }
+        const cand = line ? line + ' ' + cur : cur;
+        if (width(cand, font) <= cap) { line = cand; wi++; continue; }
+        if (!line) {                                  // single word too long -> hyphenate
+          const chars = [...cur];
+          let fit = 0;                                // longest start that fits with the hyphen
+          while (fit < chars.length && width(chars.slice(0, fit + 1).join('') + '-', font) <= cap) fit++;
+          if (fit < 1) return null;
+          line = chars.slice(0, fit).join('') + '-';
+          words[wi] = chars.slice(fit).join('');
+        }
+        break;
+      }
+      lines.push(line);
+    }
+    return wi >= words.length ? lines : null;
+  }
+
+  function fitted(text, font, maxLines, yShift) {
+    for (let n = 1; n <= maxLines; n++) {
+      const lines = layoutLines(text, n, yShift, font);
+      if (!lines) continue;
+      const lh = font.height + 4;
+      return { font: font.size, lines: lines.map((t, i) => ({ text: t, y: 120 + yShift + Math.trunc((i * 2 - (n - 1)) * lh / 2) })) };
+    }
+    return null;
+  }
+
+  // Layout of a circle message. header = room on top for the own dot or "Durchsage"
+  // (showOwnMessage / showAnnouncement); without it the text uses the whole circle (showMessage).
+  // admin: the admin-only emojis are allowed (see unsupported).
+  function layout(text, header = true, { admin = false } = {}) {
+    const t = normalize(text);
+    const yShift = header ? 14 : 0;
+    if (!t) return { fits: true, empty: true, font: 20, lines: [], yShift };
+    const bad = unsupported(t, { admin });
+    if (bad.length) return { fits: false, unsupported: bad, font: 14, lines: [], yShift };
+    if (EMOJI.has(t)) return { fits: true, big: t, font: 20, lines: [], yShift };
+    const r = header
+      ? fitted(t, FONTS[20], 5, 14) || fitted(t, FONTS[14], 7, 12)
+      : fitted(t, FONTS[20], 8, 0) || fitted(t, FONTS[14], 8, 0);
+    return r ? { fits: true, yShift, ...r } : { fits: false, font: 14, lines: [], yShift };
+  }
+
+  // Fit check of the backend and the pages: with room on top, as the sender's own pager shows it.
+  // Whatever fits there also fits on the other pagers.
+  function fits(text, { admin = false } = {}) {
+    return layout(text, true, { admin }).fits;
+  }
+
+  // Draws the pager screen on a canvas. kind: 'message' (other pagers) | 'own' (sender's pager,
+  // dot on top) | 'announce'. fits is always the strict check, so the preview shows the error
+  // whenever sending would be refused. admin: the admin page, where the two circles are allowed.
+  function render(canvas, { text = '', kind = 'message', admin = false } = {}) {
+    const strict = layout(text, true, { admin });
+    const result = kind === 'message' && strict.fits ? layout(text, false, { admin }) : strict;
+    const scale = canvas.width / 240;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, 240, 240);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(120, 120, 120, 0, Math.PI * 2);
+    ctx.fillStyle = '#000';
+    ctx.fill();
+    ctx.clip();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const font = (size) => `600 ${size}px "JetBrains Mono", ui-monospace, monospace`;
+
+    if (!result.fits) {
+      ctx.fillStyle = COLORS.error;
+      ctx.font = font(14);
+      ctx.fillText(result.unsupported ? 'Zeichen kann der' : 'Nachricht zu lang', 120, 110);
+      ctx.fillText(result.unsupported ? 'Pager nicht zeigen' : 'für das Display', 120, 134);
+    } else {
+      ctx.fillStyle = COLORS.text;
+      ctx.font = font(result.font);
+      if (result.big) drawEmoji(ctx, result.big, 120 - EMOJI_PX.big / 2, 120 + result.yShift - EMOJI_PX.big / 2, EMOJI_PX.big);
+      for (const l of result.lines) drawLine(ctx, l.text, l.y, FONTS[result.font]);
+
+      if (kind === 'own') {          // only marks the sender's own pager, no name
+        ctx.fillStyle = COLORS.own;
+        ctx.beginPath();
+        ctx.arc(120, HEADER_Y, OWN_DOT_R, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (kind === 'announce') {    // amber header and ring, like showAnnouncement
+        ctx.fillStyle = COLORS.announce;
+        ctx.font = font(14);
+        ctx.fillText('Durchsage', 120, HEADER_Y);
+        ctx.strokeStyle = COLORS.announce;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(120, 120, 117.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    return { ...result, fits: strict.fits };
+  }
+
+  // ---------- Emoji pictures (browser only) ----------
+  // Where the pictures are: the pages of the Function App use /api/assets/, the Home Assistant
+  // card (repo circlecast-ha) serves its own copy and calls setAssetBase before loadEmojis
+  let assetBase = '/api/assets/';
+  function setAssetBase(base) { assetBase = String(base).replace(/\/?$/, '/'); }
+  const images = new Map();
+  // Loads the pictures once; onLoad redraws the preview when they are there
+  function loadEmojis(onLoad) {
+    if (typeof Image === 'undefined' || images.size) return;
+    for (const e of EMOJIS) {
+      const img = new Image();
+      img.onload = () => onLoad && onLoad();
+      img.src = assetBase + 'emoji-' + e.name + '.svg';
+      images.set(e.char, img);
+    }
+  }
+
+  function drawEmoji(ctx, ch, x, y, px) {
+    const img = images.get(ch);
+    if (img && img.complete && img.naturalWidth) ctx.drawImage(img, x, y, px, px);
+  }
+
+  // One line centered at x = 120, emojis as pictures in a cell two characters wide (like drawLineE)
+  function drawLine(ctx, text, y, font) {
+    if (![...text].some((ch) => EMOJI.has(ch))) { ctx.fillText(text, 120, y); return; }
+    let x = 120 - Math.trunc(width(text, font) / 2);
+    const px = EMOJI_PX[font.size];
+    ctx.textAlign = 'left';
+    for (const ch of text) {
+      if (EMOJI.has(ch)) drawEmoji(ctx, ch, x + (2 * font.advance - px) / 2, y - Math.trunc(px / 2), px);
+      else ctx.fillText(ch, x, y);
+      x += cells(ch) * font.advance;
+    }
+    ctx.textAlign = 'center';
+  }
+
+  // Emoji button in the corner of a textarea. A tap opens a small floating panel with the
+  // emojis above the text (two rows); a tap on one inserts it at the cursor and closes the panel.
+  // The panel floats over the page, so nothing below it moves. onInput runs after inserting.
+  const SMILEY = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
+    + 'stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"/>'
+    + '<circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg>';
+  const PICKER_CSS = '.emoji-wrap{position:relative}'
+    + '.emoji-wrap textarea{padding-right:48px}'
+    + '.emoji-toggle{position:absolute;right:6px;bottom:8px;width:38px;height:38px;padding:0;display:flex;align-items:center;'
+    + 'justify-content:center;border:0;border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}'
+    + '.emoji-toggle[aria-expanded="true"]{color:var(--teal);background:var(--teal-bg)}'
+    + '.emoji-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:grid;grid-template-columns:repeat(var(--cols),44px);gap:4px;padding:6px;'
+    + 'background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}'
+    + '.emoji-pop[hidden]{display:none}'
+    + '.emoji-pop button{width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;'
+    + 'border:0;border-radius:10px;background:transparent;cursor:pointer}'
+    + '.emoji-pop button:hover,.emoji-pop button:focus-visible{background:var(--teal-bg)}'
+    + '.emoji-pop .emoji-admin{grid-column:6;position:relative;margin-left:8px}'
+    + '.emoji-pop .emoji-admin::before{content:"";position:absolute;left:-7px;top:6px;bottom:6px;border-left:1px solid var(--line)}';
+
+  // Two rows: the ten for everyone in five columns. admin: the admin page also offers the two
+  // circles, one below the other in a sixth column behind a thin line (Client Circle on top).
+  function emojiPicker(textarea, onInput, { admin = false } = {}) {
+    const offered = emojisFor(admin);
+    if (!document.getElementById('emoji-picker-css')) {
+      const style = document.createElement('style');
+      style.id = 'emoji-picker-css';
+      style.textContent = PICKER_CSS;
+      document.head.append(style);
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'emoji-wrap';
+    textarea.replaceWith(wrap);
+    wrap.append(textarea);
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'emoji-toggle';
+    toggle.innerHTML = SMILEY;
+    toggle.setAttribute('aria-label', 'Emoji einfügen');
+    toggle.setAttribute('aria-expanded', 'false');
+    const pop = document.createElement('div');
+    pop.className = 'emoji-pop';
+    pop.setAttribute('role', 'group');
+    pop.setAttribute('aria-label', 'Emojis');
+    pop.hidden = true;
+    wrap.append(toggle, pop);
+
+    const setOpen = (open) => {
+      pop.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+    };
+    const keepFocus = (ev) => ev.preventDefault();     // the keyboard stays open while picking
+    toggle.addEventListener('pointerdown', keepFocus);
+    toggle.addEventListener('click', () => setOpen(pop.hidden));
+
+    pop.style.setProperty('--cols', '5');
+    if (admin) pop.style.gridTemplateColumns = 'repeat(5,44px) 52px';   // the sixth column holds the circles and the line
+    let adminRow = 0;
+    for (const e of offered) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      if (e.admin) {
+        b.className = 'emoji-admin';
+        b.style.gridRow = String(++adminRow);   // placed first by the grid, the ten fill around them
+      }
+      b.title = e.label;
+      b.setAttribute('aria-label', e.label);
+      const img = document.createElement('img');
+      img.src = assetBase + 'emoji-' + e.name + '.svg';
+      img.alt = '';
+      img.width = img.height = 28;
+      b.append(img);
+      b.addEventListener('pointerdown', keepFocus);
+      b.addEventListener('click', () => {
+        const start = textarea.selectionStart ?? textarea.value.length;
+        const shown = NEEDS_VS16.has(e.char) ? e.char + '\uFE0F' : e.char;
+        textarea.setRangeText(shown, start, textarea.selectionEnd ?? start, 'end');
+        setOpen(false);
+        if (onInput) onInput();
+      });
+      pop.append(b);
+    }
+    // Tap anywhere else or Escape closes it
+    document.addEventListener('pointerdown', (ev) => { if (!wrap.contains(ev.target)) setOpen(false); });
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') setOpen(false); });
+  }
+
+  return { EMOJIS, emojisFor, normalize, length, unsupported, emojiOnly, layout, fits, render, setAssetBase, loadEmojis, emojiPicker };
+});

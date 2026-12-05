@@ -1,0 +1,115 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Join a circle",
+        "description": "Create a PIN on the CircleCast admin page under “Pager hinzufügen”. It is valid for 15 minutes and also works for Home Assistant.",
+        "data": {
+          "server": "Server address",
+          "pin": "PIN"
+        },
+        "data_description": {
+          "server": "Address of CircleCast. Only change it if your circle runs elsewhere.",
+          "pin": "6-digit code from the admin page"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Join again",
+        "description": "Home Assistant was removed from the circle “{circle}”. Join again with a new PIN from the admin page.",
+        "data": {
+          "pin": "PIN"
+        }
+      },
+      "reconfigure": {
+        "title": "Change server address",
+        "description": "For example after moving to an own domain. The pairing stays.",
+        "data": {
+          "server": "Server address"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach CircleCast. Check the address.",
+      "invalid_pin": "PIN invalid, expired or already used. Create a new one on the admin page.",
+      "apps_not_allowed": "App and Home Assistant are not enabled for this circle.",
+      "too_many_attempts": "Too many attempts. Try again in a minute.",
+      "not_in_circle": "At this address this device is not in the circle.",
+      "unknown": "Unexpected error: {error}",
+      "pin_format": "The PIN has 6 digits."
+    },
+    "abort": {
+      "already_configured": "This device is already set up.",
+      "reauth_successful": "Back in the circle.",
+      "reconfigure_successful": "Server address changed."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_message": {
+        "name": "Last message",
+        "state_attributes": {
+          "message_id": {
+            "name": "Message ID"
+          },
+          "own": {
+            "name": "Own message"
+          },
+          "sent_at": {
+            "name": "Sent at"
+          },
+          "announcement": {
+            "name": "Announcement"
+          },
+          "announcement_until": {
+            "name": "Announcement until"
+          },
+          "quiet_from": {
+            "name": "Quiet hours from"
+          },
+          "quiet_until": {
+            "name": "Quiet hours until"
+          }
+        }
+      },
+      "sent_today": {
+        "name": "Sent today",
+        "unit_of_measurement": "messages",
+        "state_attributes": {
+          "max_per_day": {
+            "name": "Daily limit"
+          },
+          "remaining_today": {
+            "name": "Remaining today"
+          },
+          "waiting": {
+            "name": "Waiting"
+          },
+          "waiting_position": {
+            "name": "Place in the queue"
+          },
+          "queue_length": {
+            "name": "Queue length"
+          }
+        }
+      }
+    },
+    "event": {
+      "message": {
+        "name": "Message",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "message": "Message",
+              "announcement": "Announcement"
+            }
+          }
+        }
+      }
+    },
+    "notify": {
+      "send": {
+        "name": "Send"
+      }
+    }
+  }
+}

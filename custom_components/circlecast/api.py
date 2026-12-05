@@ -1,0 +1,135 @@
+"""Small client for the CircleCast device API (the same one the CircleCast app uses).
+
+POST /api/claim          {pin, type: "ha"} -> {deviceId, token, circle: {name}}
+GET  /api/device/latest  newest message and running announcement, ETag / 304
+POST /api/status         {details: true} -> sentToday, rules, settings (quiet hours)
+POST /api/send           {text} -> 202, the message goes into the circle's queue
+POST /api/device/leave   the device leaves the circle
+
+Errors of the server come as {"error": "<German text>"}; that text is passed on as is.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+from typing import Any
+
+import aiohttp
+
+TIMEOUT = aiohttp.ClientTimeout(total=20)
+
+
+class CircleCastError(Exception):
+    """The server refused the request (message = the server's text)."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+class CircleCastConnectionError(CircleCastError):
+    """The server could not be reached."""
+
+
+class CircleCastAuthError(CircleCastError):
+    """401: the device was removed from the circle, the token no longer works."""
+
+
+@dataclass
+class Latest:
+    """Answer of GET /api/device/latest (None: unchanged since the last call)."""
+
+    message: dict[str, Any] | None
+    announce: dict[str, Any] | None
+
+
+def normalize_server(url: str) -> str:
+    """https://host/ -> https://host (no trailing slash, https added when missing)."""
+    url = url.strip().rstrip("/")
+    if url and "://" not in url:
+        url = "https://" + url
+    return url
+
+
+class CircleCastApi:
+    """Calls of one Home Assistant device (deviceId + token)."""
+
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        server: str,
+        device_id: str | None = None,
+        token: str | None = None,
+    ) -> None:
+        self._session = session
+        self._server = normalize_server(server)
+        self._device_id = device_id
+        self._token = token
+        self._etag: str | None = None
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
+        auth: bool = True,
+    ) -> tuple[int, Any, Any]:
+        all_headers = dict(headers or {})
+        if auth:
+            all_headers["Authorization"] = f"Bearer {self._device_id}:{self._token}"
+        try:
+            async with self._session.request(
+                method, self._server + path, json=body, headers=all_headers, timeout=TIMEOUT
+            ) as resp:
+                data: Any = None
+                if resp.status != 304:
+                    try:
+                        data = await resp.json(content_type=None)   # errors come as JSON too
+                    except ValueError:
+                        data = None
+                if resp.status == 401 and auth:
+                    raise CircleCastAuthError(_error_text(data, "Dieses Gerät ist nicht mehr im Circle."), 401)
+                if resp.status >= 400:
+                    raise CircleCastError(_error_text(data, f"Fehler {resp.status} vom Server."), resp.status)
+                return resp.status, data, resp.headers
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            raise CircleCastConnectionError(f"CircleCast nicht erreichbar: {err}") from err
+
+    async def claim(self, pin: str) -> dict[str, Any]:
+        """Redeems the PIN from the admin page; returns {deviceId, token, circle}."""
+        _, data, _ = await self._request("POST", "/api/claim", {"pin": pin, "type": "ha"}, auth=False)
+        if not isinstance(data, dict) or not data.get("deviceId") or not data.get("token"):
+            raise CircleCastError("Unerwartete Antwort vom Server.")
+        return data
+
+    async def latest(self) -> Latest | None:
+        """Newest message and running announcement; None while nothing changed (304)."""
+        headers = {"If-None-Match": self._etag} if self._etag else None
+        status, data, resp_headers = await self._request("GET", "/api/device/latest", headers=headers)
+        if status == 304:
+            return None
+        self._etag = resp_headers.get("ETag")
+        data = data or {}
+        return Latest(message=data.get("message"), announce=data.get("announce"))
+
+    async def status(self) -> dict[str, Any]:
+        """Daily limit, waiting message and quiet hours of this device."""
+        _, data, _ = await self._request("POST", "/api/status", {"details": True})
+        return data or {}
+
+    async def send(self, text: str) -> dict[str, Any]:
+        """Puts a message into the circle's queue; returns the new status."""
+        _, data, _ = await self._request("POST", "/api/send", {"text": text})
+        return (data or {}).get("status") or {}
+
+    async def leave(self) -> None:
+        """Leaves the circle (the token stops working)."""
+        await self._request("POST", "/api/device/leave", {})
+
+
+def _error_text(data: Any, fallback: str) -> str:
+    if isinstance(data, dict) and isinstance(data.get("error"), str):
+        return data["error"]
+    return fallback

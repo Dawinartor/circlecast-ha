@@ -1,0 +1,115 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Einem Circle beitreten",
+        "description": "Erzeuge in der CircleCast-Admin-Seite unter „Pager hinzufügen“ eine PIN. Sie gilt 15 Minuten und auch für Home Assistant.",
+        "data": {
+          "server": "Server-Adresse",
+          "pin": "PIN"
+        },
+        "data_description": {
+          "server": "Adresse von CircleCast. Nur ändern, wenn dein Circle woanders läuft.",
+          "pin": "6-stelliger Code aus der Admin-Seite"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neu beitreten",
+        "description": "Home Assistant wurde aus dem Circle „{circle}“ entfernt. Mit einer neuen PIN aus der Admin-Seite trittst du wieder bei.",
+        "data": {
+          "pin": "PIN"
+        }
+      },
+      "reconfigure": {
+        "title": "Server-Adresse ändern",
+        "description": "Zum Beispiel nach dem Umzug auf eine eigene Domain. Die Kopplung bleibt erhalten.",
+        "data": {
+          "server": "Server-Adresse"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "CircleCast ist nicht erreichbar. Adresse prüfen.",
+      "invalid_pin": "PIN ungültig, abgelaufen oder schon verwendet. In der Admin-Seite eine neue erzeugen.",
+      "apps_not_allowed": "In diesem Circle sind App und Home Assistant nicht freigeschaltet.",
+      "too_many_attempts": "Zu viele Versuche. Bitte in einer Minute erneut probieren.",
+      "not_in_circle": "Unter dieser Adresse ist dieses Gerät nicht im Circle.",
+      "unknown": "Unerwarteter Fehler: {error}",
+      "pin_format": "Die PIN hat 6 Ziffern."
+    },
+    "abort": {
+      "already_configured": "Dieses Gerät ist schon eingerichtet.",
+      "reauth_successful": "Wieder im Circle.",
+      "reconfigure_successful": "Server-Adresse geändert."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_message": {
+        "name": "Letzte Nachricht",
+        "state_attributes": {
+          "message_id": {
+            "name": "Nachrichten-ID"
+          },
+          "own": {
+            "name": "Eigene Nachricht"
+          },
+          "sent_at": {
+            "name": "Gesendet um"
+          },
+          "announcement": {
+            "name": "Durchsage"
+          },
+          "announcement_until": {
+            "name": "Durchsage bis"
+          },
+          "quiet_from": {
+            "name": "Nachtruhe ab"
+          },
+          "quiet_until": {
+            "name": "Nachtruhe bis"
+          }
+        }
+      },
+      "sent_today": {
+        "name": "Heute gesendet",
+        "unit_of_measurement": "Nachrichten",
+        "state_attributes": {
+          "max_per_day": {
+            "name": "Tageslimit"
+          },
+          "remaining_today": {
+            "name": "Heute noch"
+          },
+          "waiting": {
+            "name": "Wartet"
+          },
+          "waiting_position": {
+            "name": "Platz in der Warteschlange"
+          },
+          "queue_length": {
+            "name": "Warteschlange"
+          }
+        }
+      }
+    },
+    "event": {
+      "message": {
+        "name": "Nachricht",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "message": "Nachricht",
+              "announcement": "Durchsage"
+            }
+          }
+        }
+      }
+    },
+    "notify": {
+      "send": {
+        "name": "Senden"
+      }
+    }
+  }
+}
