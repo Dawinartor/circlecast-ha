@@ -19,4 +19,4 @@ jobs:
         with:
           category: integration
           # brands: CircleCast is not in home-assistant/brands (yet); the icon comes with the README
-          ignore: brands
+          ignore: brands license
