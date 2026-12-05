@@ -42,7 +42,7 @@ async def test_entities(hass, entry, server):
     # the card is served and loaded with the version (cache busting after updates)
     js_url = hass.data["circlecast_test_js_url"]
     assert js_url.called
-    assert js_url.call_args[0][1] == "/circlecast_static/circlecast-card.js?v=0.1.0"
+    assert js_url.call_args[0][1] == "/circlecast_static/circlecast-card.js?v=0.1.1"
     # the token goes in the header
     assert server.mock_calls[0][3]["Authorization"] == "Bearer ha-abc123:tok"
 

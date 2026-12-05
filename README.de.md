@@ -32,7 +32,7 @@ Zieht CircleCast auf eine andere Adresse um: ⋮ an der Integration → *Neu kon
 
 ## Dashboard-Karte
 
-Die Karte kommt mit der Integration, keine zweite Installation. Karte hinzufügen → *CircleCast*, oder in YAML:
+Die Karte kommt mit der Integration, keine zweite Installation. Karte hinzufügen → *Nach Karte* → *CircleCast*, im Editor Sensor und Nachtruhe-Anzeige wählen, oder in YAML:
 
 ```yaml
 type: custom:circlecast-card

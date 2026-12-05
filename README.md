@@ -32,7 +32,7 @@ If CircleCast moves to another address: ⋮ on the integration → *Reconfigure*
 
 ## Dashboard card
 
-The card comes with the integration, no extra install. Add a card → *CircleCast*, or in YAML:
+The card comes with the integration, no extra install. Add a card → *By card* → *CircleCast* and choose the sensor and the quiet-hours screen in the editor, or in YAML:
 
 ```yaml
 type: custom:circlecast-card

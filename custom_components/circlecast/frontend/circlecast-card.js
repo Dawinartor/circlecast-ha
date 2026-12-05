@@ -16,9 +16,11 @@ const TZ = 'Europe/Berlin';                              // CircleCast's quiet h
 
 const TEXTS = {
   de: { tap: 'Tippen zum Quittieren', quiet: 'Nachtruhe – neue Nachrichten kommen danach', announce: 'Durchsage',
-    missing: 'Entität nicht gefunden', offline: 'Keine Verbindung zu CircleCast' },
+    missing: 'Entität nicht gefunden', offline: 'Keine Verbindung zu CircleCast',
+    entity: 'Sensor „Letzte Nachricht“', standby: 'Anzeige in der Nachtruhe', logo: 'Logo', clock: 'Uhrzeit', date: 'Datum' },
   en: { tap: 'Tap to dismiss', quiet: 'Quiet hours – new messages come after', announce: 'Announcement',
-    missing: 'Entity not found', offline: 'No connection to CircleCast' },
+    missing: 'Entity not found', offline: 'No connection to CircleCast',
+    entity: 'Sensor “Last message”', standby: 'Shown in the quiet hours', logo: 'Logo', clock: 'Time', date: 'Date' },
 };
 
 // Shared layout and font, loaded once for all cards
@@ -112,7 +114,10 @@ class CircleCastCard extends HTMLElement {
 
   getCardSize() { return 6; }
 
-  getGridOptions() { return { columns: 6, min_columns: 3, rows: 'auto' }; }
+  // Sections view: full width of a section by default, at least a third
+  getGridOptions() { return { columns: 12, min_columns: 4, rows: 'auto' }; }
+
+  static getConfigElement() { return document.createElement('circlecast-card-editor'); }
 
   static getStubConfig(hass) {
     const entity = Object.keys(hass.states).find((id) => id.startsWith('sensor.')
@@ -196,6 +201,46 @@ class CircleCastCard extends HTMLElement {
     this._hint.textContent = hint;
   }
 }
+
+// Visual editor (card configuration dialog): Home Assistant's own ha-form with two fields
+class CircleCastCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = config;
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  _render() {
+    if (!this._hass || !this._config) return;
+    const lang = (this._hass.language || 'de').slice(0, 2);
+    const t = TEXTS[lang] || TEXTS.en;
+    if (!this._form) {
+      this._form = document.createElement('ha-form');
+      this._form.addEventListener('value-changed', (ev) => {
+        const config = { ...this._config, ...ev.detail.value };
+        this._config = config;
+        this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
+      });
+      this.append(this._form);
+    }
+    this._form.computeLabel = (field) => t[field.name] || field.name;
+    this._form.schema = [
+      { name: 'entity', required: true, selector: { entity: { filter: { domain: 'sensor', integration: 'circlecast' } } } },
+      {
+        name: 'standby',
+        selector: { select: { multiple: true, mode: 'list', options: ['logo', 'clock', 'date'].map((v) => ({ value: v, label: t[v] })) } },
+      },
+    ];
+    this._form.hass = this._hass;
+    this._form.data = { standby: ['logo', 'clock'], ...this._config };
+  }
+}
+
+if (!customElements.get('circlecast-card-editor')) customElements.define('circlecast-card-editor', CircleCastCardEditor);
 
 if (!customElements.get('circlecast-card')) {
   customElements.define('circlecast-card', CircleCastCard);
