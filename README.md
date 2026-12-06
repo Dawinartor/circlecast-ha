@@ -10,8 +10,8 @@ One device "CircleCast &lt;circle&gt;" with:
 
 | Entity | What it does |
 |---|---|
-| `sensor.…_last_message` | Text of the newest message. Attributes: `message_id`, `own` (sent by this Home Assistant), `sent_at`, `announcement` and `announcement_until` while an announcement runs, `quiet_from` / `quiet_until` |
-| `event.…_message` | Fires on a new message (`event_type: message`, data `text`, `own`, `message_id`) and on an announcement (`announcement`, data `text`, `until`). Messages that were already there when Home Assistant started don't fire. |
+| `sensor.…_last_message` | Text of the newest message. Attributes: `message_id`, `own` (sent by this Home Assistant), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (message of a circle it reads along in), `announcement` and `announcement_until` while an announcement runs, `quiet_from` / `quiet_until` |
+| `event.…_message` | Fires on a new message (`event_type: message`, data `text`, `own`, `message_id`, `circle_*`) and on an announcement (`announcement`, data `text`, `until`, `circle_*`). Two messages within the same minute fire two events, oldest first. Messages that were already there when Home Assistant started don't fire. |
 | `sensor.…_sent_today` | Messages Home Assistant sent today. Attributes: `max_per_day`, `remaining_today`, `waiting`, `waiting_position`, `queue_length` |
 | `notify.…_send` | `notify.send_message` puts the text into the circle's queue, with the same rules as a pager (daily limit, one waiting message, must fit on the display). A refusal shows the server's reason. |
 
@@ -59,6 +59,26 @@ automation:
       - action: light.turn_on
         target: { entity_id: light.living_room }
         data: { flash: long, color_name: orange }
+```
+
+## Example: only messages of one circle
+
+If the operator lets this Home Assistant read along in other circles, their messages carry the circle (`circle_name`, `circle_tag`, `circle_color` on the event and the sensor; empty for the own circle). Each message fires its own event, also when two arrive within the same minute.
+
+```yaml
+automation:
+  - alias: CircleCast message from OOC
+    triggers:
+      - trigger: state
+        entity_id: event.circlecast_innerer_kreis_message
+    conditions:
+      - condition: state
+        entity_id: event.circlecast_innerer_kreis_message
+        attribute: circle_tag
+        state: OOC
+    actions:
+      - action: notify.mobile_app_phone
+        data: { message: "{{ state_attr('event.circlecast_innerer_kreis_message', 'text') }}" }
 ```
 
 Sending from an automation:

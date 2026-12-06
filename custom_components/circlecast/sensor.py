@@ -41,6 +41,10 @@ class LastMessageSensor(CircleCastEntity, SensorEntity):
             "message_id": message.get("id"),
             "own": bool(message.get("own")),       # sent by this Home Assistant
             "sent_at": message.get("at"),
+            # Message of a circle this device reads along in (empty for the own circle)
+            "circle_name": (message.get("circle") or {}).get("name"),
+            "circle_tag": (message.get("circle") or {}).get("tag"),
+            "circle_color": (message.get("circle") or {}).get("color"),
             "announcement": announce.get("text"),  # running announcement (shown for 3 minutes)
             "announcement_until": announce.get("until"),
             "quiet_from": settings.get("quietFrom"),

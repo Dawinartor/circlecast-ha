@@ -192,7 +192,9 @@ class CircleCastCard extends HTMLElement {
         drawStandby(canvas, this._config.standby);
         hint = t.quiet;
       } else if (a.message_id && a.message_id !== this._acked() && st.state && st.state !== 'unknown') {
-        window.CircleLayout.render(canvas, { text: st.state, kind: a.own ? 'own' : 'message' });
+        // From a circle this device reads along in: its tag at the bottom and a ring in its colour
+        const circle = a.circle_tag || a.circle_color ? { tag: a.circle_tag || '', color: a.circle_color || '' } : null;
+        window.CircleLayout.render(canvas, { text: st.state, kind: a.own ? 'own' : 'message', circle });
         hint = t.tap;
       } else {
         drawLogo(blank(canvas), 120, 120, 200);

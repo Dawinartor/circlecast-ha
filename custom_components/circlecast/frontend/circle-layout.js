@@ -16,7 +16,34 @@
   const RADIUS = 116;            // display radius 120 minus margin
   const HEADER_Y = 30;           // own dot / "Durchsage" on top
   const OWN_DOT_R = 4;           // teal dot on the sender's own pager (firmware: showOwnMessage)
-  const COLORS = { text: '#ffffff', own: '#1d9e75', announce: '#ef9f27', error: '#ff0000' };
+  const COLORS = { text: '#ffffff', own: '#1d9e75', announce: '#ef9f27', error: '#ff0000', foreign: '#d3d3d3' };
+  const FOOTER_Y = 210;          // tag of another circle at the bottom (firmware: drawCircleTag)
+  // Circle colours for operator pagers that receive every circle (logo, tag and ring in this colour,
+  // Patch 71). 18 hues of equal lightness (OKLCH 0.72, so each is equally readable on black), none
+  // near teal (own message) or amber (announcement), rounded to the display's RGB565, plus white.
+  // Made by backend/scripts/circle-colors.mjs; fixed values, so backend, pages and firmware agree.
+  const CIRCLE_COLORS = [
+    { hue: 0, color: '#FF699C', name: 'Himbeere' },
+    { hue: 15, color: '#FF6D84', name: 'Koralle' },
+    { hue: 30, color: '#FF7163', name: 'Rot' },
+    { hue: 45, color: '#FF7531', name: 'Orange' },
+    { hue: 105, color: '#B5AA00', name: 'Senf' },
+    { hue: 120, color: '#94B200', name: 'Limette' },
+    { hue: 135, color: '#6BBE31', name: 'Grün' },
+    { hue: 195, color: '#00BABD', name: 'Türkis' },
+    { hue: 210, color: '#00BACE', name: 'Cyan' },
+    { hue: 225, color: '#00B6E7', name: 'Himmelblau' },
+    { hue: 240, color: '#10AEFF', name: 'Blau' },
+    { hue: 255, color: '#63A6FF', name: 'Kornblume' },
+    { hue: 270, color: '#849EFF', name: 'Lavendel' },
+    { hue: 285, color: '#9C96FF', name: 'Flieder' },
+    { hue: 300, color: '#B58AFF', name: 'Violett' },
+    { hue: 315, color: '#CE79F7', name: 'Orchidee' },
+    { hue: 330, color: '#E771DE', name: 'Magenta' },
+    { hue: 345, color: '#F76DBD', name: 'Pink' },
+    { hue: null, color: '#EFEFEF', name: 'Weiß' },
+  ];
+  const TAG_MAX = 10;   // circle tag under the message on operator pagers
 
   // Same order and characters as firmware/tools/make_emoji.py. Pictures: /api/assets/emoji-<name>.svg (see setAssetBase)
   // Twemoji graphics (c) Twitter, Inc and other contributors, CC-BY 4.0 (brand/emoji/twemoji).
@@ -125,34 +152,46 @@
     return null;
   }
 
-  // Layout of a circle message. header = room on top for the own dot or "Durchsage"
-  // (showOwnMessage / showAnnouncement); without it the text uses the whole circle (showMessage).
+  // Layout of a circle message (firmware/src/display.cpp does the same):
+  //   header  room on top for the own dot or "Durchsage" (text moves down)
+  //   footer  room at the bottom for the tag of another circle on operator pagers (text moves
+  //           up, the mirror image of header, so whatever fits with one fits with the other)
+  //   both    an announcement on an operator pager: header, text in the middle, tag
+  //   neither the text uses the whole circle
   // admin: the admin-only emojis are allowed (see unsupported).
-  function layout(text, header = true, { admin = false } = {}) {
+  function layout(text, header = true, { admin = false, footer = false } = {}) {
     const t = normalize(text);
-    const yShift = header ? 14 : 0;
+    const yShift = header && footer ? 0 : header ? 14 : footer ? -14 : 0;
     if (!t) return { fits: true, empty: true, font: 20, lines: [], yShift };
     const bad = unsupported(t, { admin });
     if (bad.length) return { fits: false, unsupported: bad, font: 14, lines: [], yShift };
     if (EMOJI.has(t)) return { fits: true, big: t, font: 20, lines: [], yShift };
-    const r = header
-      ? fitted(t, FONTS[20], 5, 14) || fitted(t, FONTS[14], 7, 12)
+    const r = header && footer ? fitted(t, FONTS[20], 5, 0) || fitted(t, FONTS[14], 6, 0)
+      : header ? fitted(t, FONTS[20], 5, 14) || fitted(t, FONTS[14], 7, 12)
+      : footer ? fitted(t, FONTS[20], 5, -14) || fitted(t, FONTS[14], 7, -12)
       : fitted(t, FONTS[20], 8, 0) || fitted(t, FONTS[14], 8, 0);
     return r ? { fits: true, yShift, ...r } : { fits: false, font: 14, lines: [], yShift };
   }
 
   // Fit check of the backend and the pages: with room on top, as the sender's own pager shows it.
   // Whatever fits there also fits on the other pagers.
-  function fits(text, { admin = false } = {}) {
-    return layout(text, true, { admin }).fits;
+  // announce: an instant announcement, checked with header and footer, since operator pagers show
+  // it with the circle's tag at the bottom.
+  function fits(text, { admin = false, announce = false } = {}) {
+    return layout(text, true, { admin, footer: announce }).fits;
   }
 
   // Draws the pager screen on a canvas. kind: 'message' (other pagers) | 'own' (sender's pager,
   // dot on top) | 'announce'. fits is always the strict check, so the preview shows the error
   // whenever sending would be refused. admin: the admin page, where the two circles are allowed.
-  function render(canvas, { text = '', kind = 'message', admin = false } = {}) {
-    const strict = layout(text, true, { admin });
-    const result = kind === 'message' && strict.fits ? layout(text, false, { admin }) : strict;
+  // circle { tag, color }: a message of another circle the device reads along in, drawn like
+  // firmware showCircleMessage: text moved up, tag at the bottom and a thin ring in its colour
+  // (no own dot). With an announcement: header, text in the middle, tag.
+  function render(canvas, { text = '', kind = 'message', admin = false, circle = null } = {}) {
+    const strict = layout(text, true, { admin, footer: kind === 'announce' });
+    const result = !strict.fits ? strict
+      : circle && kind !== 'announce' ? layout(text, false, { admin, footer: true })
+      : kind === 'message' ? layout(text, false, { admin }) : strict;
     const scale = canvas.width / 240;
     const ctx = canvas.getContext('2d');
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -178,7 +217,22 @@
       if (result.big) drawEmoji(ctx, result.big, 120 - EMOJI_PX.big / 2, 120 + result.yShift - EMOJI_PX.big / 2, EMOJI_PX.big);
       for (const l of result.lines) drawLine(ctx, l.text, l.y, FONTS[result.font]);
 
-      if (kind === 'own') {          // only marks the sender's own pager, no name
+      if (circle) {                  // another circle: its tag at the bottom, ring in its colour
+        const color = circle.color || COLORS.foreign;
+        if (circle.tag) {
+          ctx.fillStyle = color;
+          ctx.font = font(14);
+          ctx.fillText(circle.tag, 120, FOOTER_Y);
+        }
+        if (kind !== 'announce') {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(120, 120, 118, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      if (kind === 'own' && !circle) {   // only marks the sender's own pager, no name
         ctx.fillStyle = COLORS.own;
         ctx.beginPath();
         ctx.arc(120, HEADER_Y, OWN_DOT_R, 0, Math.PI * 2);
@@ -323,5 +377,5 @@
     document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') setOpen(false); });
   }
 
-  return { EMOJIS, emojisFor, normalize, length, unsupported, emojiOnly, layout, fits, render, setAssetBase, loadEmojis, emojiPicker };
+  return { EMOJIS, CIRCLE_COLORS, TAG_MAX, emojisFor, normalize, length, unsupported, emojiOnly, layout, fits, render, setAssetBase, loadEmojis, emojiPicker };
 });

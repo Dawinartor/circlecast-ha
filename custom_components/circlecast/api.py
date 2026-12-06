@@ -1,7 +1,8 @@
 """Small client for the CircleCast device API (the same one the CircleCast app uses).
 
 POST /api/claim          {pin, type: "ha"} -> {deviceId, token, circle: {name}}
-GET  /api/device/latest  newest message and running announcement, ETag / 304
+GET  /api/device/latest  newest message and running announcement, ETag / 304;
+                         ?after=<at> also the messages sent since ("items", server from Patch 72b)
 POST /api/status         {details: true} -> sentToday, rules, settings (quiet hours)
 POST /api/send           {text} -> 202, the message goes into the circle's queue
 POST /api/device/leave   the device leaves the circle
@@ -12,6 +13,7 @@ Errors of the server come as {"error": "<German text>"}; that text is passed on 
 from __future__ import annotations
 
 import asyncio
+from urllib.parse import quote
 from dataclasses import dataclass
 from typing import Any
 
@@ -42,6 +44,7 @@ class Latest:
 
     message: dict[str, Any] | None
     announce: dict[str, Any] | None
+    items: list[dict[str, Any]] | None = None   # sent since "after", oldest first; None: old server
 
 
 def normalize_server(url: str) -> str:
@@ -104,15 +107,18 @@ class CircleCastApi:
             raise CircleCastError("Unerwartete Antwort vom Server.")
         return data
 
-    async def latest(self) -> Latest | None:
-        """Newest message and running announcement; None while nothing changed (304)."""
+    async def latest(self, after: str | None = None) -> Latest | None:
+        """Newest message and running announcement; None while nothing changed (304).
+        after: "at" of the newest message seen, to also get the ones sent since (items)."""
         headers = {"If-None-Match": self._etag} if self._etag else None
-        status, data, resp_headers = await self._request("GET", "/api/device/latest", headers=headers)
+        path = "/api/device/latest" + (f"?after={quote(after)}" if after else "")
+        status, data, resp_headers = await self._request("GET", path, headers=headers)
         if status == 304:
             return None
         self._etag = resp_headers.get("ETag")
         data = data or {}
-        return Latest(message=data.get("message"), announce=data.get("announce"))
+        items = data.get("items")
+        return Latest(message=data.get("message"), announce=data.get("announce"), items=items if isinstance(items, list) else None)
 
     async def status(self) -> dict[str, Any]:
         """Daily limit, waiting message and quiet hours of this device."""

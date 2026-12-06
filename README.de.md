@@ -10,8 +10,8 @@ Ein Gerät „CircleCast &lt;Circle&gt;“ mit:
 
 | Entität | Was sie tut |
 |---|---|
-| `sensor.…_letzte_nachricht` | Text der neuesten Nachricht. Attribute: `message_id`, `own` (von diesem Home Assistant gesendet), `sent_at`, `announcement` und `announcement_until` während einer Durchsage, `quiet_from` / `quiet_until` |
-| `event.…_nachricht` | Löst bei einer neuen Nachricht aus (`event_type: message`, Daten `text`, `own`, `message_id`) und bei einer Durchsage (`announcement`, Daten `text`, `until`). Nachrichten, die beim Start von Home Assistant schon da waren, lösen nicht aus. |
+| `sensor.…_letzte_nachricht` | Text der neuesten Nachricht. Attribute: `message_id`, `own` (von diesem Home Assistant gesendet), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (Nachricht eines Circles, in dem es mitliest), `announcement` und `announcement_until` während einer Durchsage, `quiet_from` / `quiet_until` |
+| `event.…_nachricht` | Löst bei einer neuen Nachricht aus (`event_type: message`, Daten `text`, `own`, `message_id`, `circle_*`) und bei einer Durchsage (`announcement`, Daten `text`, `until`, `circle_*`). Zwei Nachrichten in derselben Minute lösen zwei Events aus, die ältere zuerst. Nachrichten, die beim Start von Home Assistant schon da waren, lösen nicht aus. |
 | `sensor.…_heute_gesendet` | Heute von Home Assistant gesendete Nachrichten. Attribute: `max_per_day`, `remaining_today`, `waiting`, `waiting_position`, `queue_length` |
 | `notify.…_senden` | `notify.send_message` legt den Text in die Warteschlange des Circles, mit denselben Regeln wie ein Pager (Tageslimit, eine wartende Nachricht, muss aufs Display passen). Bei einer Ablehnung steht der Grund vom Server da. |
 
@@ -59,6 +59,26 @@ automation:
       - action: light.turn_on
         target: { entity_id: light.wohnzimmer }
         data: { flash: long, color_name: orange }
+```
+
+## Beispiel: nur Nachrichten eines Circles
+
+Lässt der Betreiber dieses Home Assistant in anderen Circles mitlesen, tragen deren Nachrichten den Circle (`circle_name`, `circle_tag`, `circle_color` am Event und am Sensor; leer beim eigenen Circle). Jede Nachricht löst ein eigenes Event aus, auch wenn zwei in derselben Minute kommen.
+
+```yaml
+automation:
+  - alias: CircleCast Nachricht aus OOC
+    triggers:
+      - trigger: state
+        entity_id: event.circlecast_innerer_kreis_message
+    conditions:
+      - condition: state
+        entity_id: event.circlecast_innerer_kreis_message
+        attribute: circle_tag
+        state: OOC
+    actions:
+      - action: notify.mobile_app_handy
+        data: { message: "{{ state_attr('event.circlecast_innerer_kreis_message', 'text') }}" }
 ```
 
 Senden aus einer Automation:

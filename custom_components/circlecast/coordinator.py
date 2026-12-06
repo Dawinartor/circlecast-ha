@@ -24,9 +24,11 @@ type CircleCastConfigEntry = ConfigEntry[CircleCastCoordinator]
 class CircleCastData:
     """What the server said last."""
 
-    message: dict[str, Any] | None = None    # {id, text, own, at}
-    announce: dict[str, Any] | None = None   # {id, text, until} while it runs
+    message: dict[str, Any] | None = None    # {id, text, own, at, circle?}
+    announce: dict[str, Any] | None = None   # {id, text, until, circle?} while it runs
     status: dict[str, Any] = field(default_factory=dict)
+    # Messages sent since the previous poll, oldest first (one event each); None: old server
+    items: list[dict[str, Any]] | None = field(default_factory=list)
 
 
 class CircleCastCoordinator(DataUpdateCoordinator[CircleCastData]):
@@ -44,13 +46,24 @@ class CircleCastCoordinator(DataUpdateCoordinator[CircleCastData]):
         )
         self.api = api
         self._status_at = None
+        self._last_at: str | None = None   # "at" of the newest message seen (kept in memory only)
 
     async def _async_update_data(self) -> CircleCastData:
+        first = self.data is None
         data = self.data or CircleCastData()
         try:
-            latest = await self.api.latest()
-            if latest is not None:
-                data = CircleCastData(message=latest.message, announce=latest.announce, status=data.status)
+            # The first call only notes where we are: no events for what was there before
+            latest = await self.api.latest(after=None if first else self._last_at)
+            if latest is None:
+                data = CircleCastData(message=data.message, announce=data.announce, status=data.status, items=[])
+            else:
+                data = CircleCastData(
+                    message=latest.message, announce=latest.announce, status=data.status,
+                    items=[] if first else latest.items,
+                )
+                seen = [m.get("at") for m in [latest.message, *(latest.items or [])] if m and m.get("at")]
+                if seen:
+                    self._last_at = max(seen)
             now = dt_util.utcnow()
             if latest is not None or self._status_at is None or now - self._status_at >= STATUS_INTERVAL:
                 data.status = await self.api.status()
@@ -70,7 +83,7 @@ class CircleCastCoordinator(DataUpdateCoordinator[CircleCastData]):
             raise
         if status:
             data = self.data or CircleCastData()
-            self.async_set_updated_data(CircleCastData(message=data.message, announce=data.announce, status=status | {
+            self.async_set_updated_data(CircleCastData(message=data.message, announce=data.announce, items=[], status=status | {
                 # the answer of /api/send has no quiet hours, keep them
                 "settings": (data.status or {}).get("settings"),
             }))
