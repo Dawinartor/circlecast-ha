@@ -13,6 +13,8 @@ CONF_PIN = "pin"
 CONF_DEVICE_ID = "device_id"
 CONF_TOKEN = "token"
 CONF_CIRCLE_NAME = "circle_name"
+CONF_PRIORITY = "priority"   # option: "circle" (default) or "channel" (server from Patch 76)
+PRIORITIES = ["circle", "channel"]
 
 # GET /api/device/latest every minute; while nothing changed the server answers 304 without a body
 UPDATE_INTERVAL = timedelta(seconds=60)

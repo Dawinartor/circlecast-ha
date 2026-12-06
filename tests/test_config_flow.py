@@ -86,3 +86,28 @@ async def test_reconfigure_not_in_circle(hass, entry, aioclient_mock):
     result = await entry.start_reconfigure_flow(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_SERVER: "https://other.example"})
     assert result["errors"] == {"base": "not_in_circle"}
+
+
+async def test_options_priority(hass, entry, server):
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    server.post(f"{SERVER}/api/settings", json={"ok": True, "priority": "channel"})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] == FlowResultType.FORM
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"priority": "channel"})
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert entry.options == {"priority": "channel"}
+    call = [c for c in server.mock_calls if "/api/settings" in str(c[1])][-1]
+    assert call[2] == {"priority": "channel"}
+
+
+async def test_options_priority_removed(hass, entry, server):
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    server.post(f"{SERVER}/api/settings", status=401, json={"error": "Dieses Gerät ist nicht mehr im Circle."})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"priority": "circle"})
+    assert result["type"] == FlowResultType.FORM
+    assert result["errors"] == {"base": "not_in_circle"}

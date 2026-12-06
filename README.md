@@ -10,7 +10,7 @@ One device "CircleCast &lt;circle&gt;" with:
 
 | Entity | What it does |
 |---|---|
-| `sensor.…_last_message` | Text of the newest message. Attributes: `message_id`, `own` (sent by this Home Assistant), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (message of a circle it reads along in), `announcement` and `announcement_until` while an announcement runs, `quiet_from` / `quiet_until` |
+| `sensor.…_last_message` | Text of the newest message. Attributes: `message_id`, `own` (sent by this Home Assistant), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (message of a circle it reads along in, or of a channel), `source` (`member`, `guest`, `channel`), `channel_name` / `channel_tag`, `announcement` and `announcement_until` while an announcement runs, `quiet_from` / `quiet_until` |
 | `event.…_message` | Fires on a new message (`event_type: message`, data `text`, `own`, `message_id`, `circle_*`) and on an announcement (`announcement`, data `text`, `until`, `circle_*`). Two messages within the same minute fire two events, oldest first. Messages that were already there when Home Assistant started don't fire. |
 | `sensor.…_sent_today` | Messages Home Assistant sent today. Attributes: `max_per_day`, `remaining_today`, `waiting`, `waiting_position`, `queue_length` |
 | `notify.…_send` | `notify.send_message` puts the text into the circle's queue, with the same rules as a pager (daily limit, one waiting message, must fit on the display). A refusal shows the server's reason. |
@@ -29,6 +29,8 @@ Entity IDs follow the language of Home Assistant (in German e.g. `sensor.…_let
 The admin page lists Home Assistant with a house icon. **Entfernen** there takes its access away; Home Assistant then asks to join again with a new PIN (repair notice). Deleting the integration in Home Assistant also leaves the circle.
 
 If CircleCast moves to another address: ⋮ on the integration → *Reconfigure*. The pairing stays.
+
+Once your circle gets channel messages (CircleCast server from Patch 76): *Configure* on the integration → **What stays on top first**, circle or channel. When both come close together, the preferred kind stays the last message for 30 minutes; the event fires for every message either way.
 
 ## Dashboard card
 

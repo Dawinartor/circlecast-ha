@@ -6,6 +6,7 @@ GET  /api/device/latest  newest message and running announcement, ETag / 304;
 POST /api/status         {details: true} -> sentToday, rules, settings (quiet hours)
 POST /api/send           {text} -> 202, the message goes into the circle's queue
 POST /api/device/leave   the device leaves the circle
+POST /api/settings       {priority: "circle" | "channel"} what stays on top first (server from Patch 75)
 
 Errors of the server come as {"error": "<German text>"}; that text is passed on as is.
 """
@@ -129,6 +130,11 @@ class CircleCastApi:
         """Puts a message into the circle's queue; returns the new status."""
         _, data, _ = await self._request("POST", "/api/send", {"text": text})
         return (data or {}).get("status") or {}
+
+    async def settings(self, priority: str) -> dict[str, Any]:
+        """Which kind of message stays on top first when two come close together."""
+        _, data, _ = await self._request("POST", "/api/settings", {"priority": priority})
+        return data or {}
 
     async def leave(self) -> None:
         """Leaves the circle (the token stops working)."""

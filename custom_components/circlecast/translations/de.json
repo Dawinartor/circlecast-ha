@@ -68,6 +68,15 @@
           },
           "quiet_until": {
             "name": "Nachtruhe bis"
+          },
+          "source": {
+            "name": "Herkunft"
+          },
+          "channel_name": {
+            "name": "Kanal"
+          },
+          "channel_tag": {
+            "name": "Kanal-Kennung"
           }
         }
       },
@@ -109,6 +118,30 @@
     "notify": {
       "send": {
         "name": "Senden"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vorrang",
+        "description": "Kommen eine Circle- und eine Kanal-Nachricht kurz nacheinander, bleibt die bevorzugte Art 30 Minuten die letzte Nachricht. {error}",
+        "data": {
+          "priority": "Was hat Vorrang?"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "CircleCast ist nicht erreichbar.",
+      "not_in_circle": "Dieses Gerät ist nicht mehr im Circle.",
+      "unknown": "Unerwarteter Fehler: {error}"
+    }
+  },
+  "selector": {
+    "priority": {
+      "options": {
+        "circle": "Circle",
+        "channel": "Kanal"
       }
     }
   }

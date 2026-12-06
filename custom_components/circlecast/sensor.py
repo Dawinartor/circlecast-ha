@@ -45,6 +45,10 @@ class LastMessageSensor(CircleCastEntity, SensorEntity):
             "circle_name": (message.get("circle") or {}).get("name"),
             "circle_tag": (message.get("circle") or {}).get("tag"),
             "circle_color": (message.get("circle") or {}).get("color"),
+            # Where it comes from: "member", "guest" or "channel" (server from Patch 76)
+            "source": message.get("source"),
+            "channel_name": (message.get("channel") or {}).get("name"),
+            "channel_tag": (message.get("channel") or {}).get("tag"),
             "announcement": announce.get("text"),  # running announcement (shown for 3 minutes)
             "announcement_until": announce.get("until"),
             "quiet_from": settings.get("quietFrom"),

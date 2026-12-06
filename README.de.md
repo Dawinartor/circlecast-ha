@@ -10,7 +10,7 @@ Ein Gerät „CircleCast &lt;Circle&gt;“ mit:
 
 | Entität | Was sie tut |
 |---|---|
-| `sensor.…_letzte_nachricht` | Text der neuesten Nachricht. Attribute: `message_id`, `own` (von diesem Home Assistant gesendet), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (Nachricht eines Circles, in dem es mitliest), `announcement` und `announcement_until` während einer Durchsage, `quiet_from` / `quiet_until` |
+| `sensor.…_letzte_nachricht` | Text der neuesten Nachricht. Attribute: `message_id`, `own` (von diesem Home Assistant gesendet), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (Nachricht eines Circles, in dem es mitliest, oder eines Kanals), `source` (`member`, `guest`, `channel`), `channel_name` / `channel_tag`, `announcement` und `announcement_until` während einer Durchsage, `quiet_from` / `quiet_until` |
 | `event.…_nachricht` | Löst bei einer neuen Nachricht aus (`event_type: message`, Daten `text`, `own`, `message_id`, `circle_*`) und bei einer Durchsage (`announcement`, Daten `text`, `until`, `circle_*`). Zwei Nachrichten in derselben Minute lösen zwei Events aus, die ältere zuerst. Nachrichten, die beim Start von Home Assistant schon da waren, lösen nicht aus. |
 | `sensor.…_heute_gesendet` | Heute von Home Assistant gesendete Nachrichten. Attribute: `max_per_day`, `remaining_today`, `waiting`, `waiting_position`, `queue_length` |
 | `notify.…_senden` | `notify.send_message` legt den Text in die Warteschlange des Circles, mit denselben Regeln wie ein Pager (Tageslimit, eine wartende Nachricht, muss aufs Display passen). Bei einer Ablehnung steht der Grund vom Server da. |
@@ -29,6 +29,8 @@ Die Entitäts-IDs richten sich nach der Sprache von Home Assistant (auf Englisch
 Die Admin-Seite zeigt Home Assistant mit Haus-Symbol. **Entfernen** nimmt dort den Zugang weg; Home Assistant bittet dann, mit einer neuen PIN wieder beizutreten (Reparatur-Hinweis). Wer die Integration in Home Assistant löscht, verlässt damit auch den Circle.
 
 Zieht CircleCast auf eine andere Adresse um: ⋮ an der Integration → *Neu konfigurieren*. Die Kopplung bleibt.
+
+Sobald dein Circle Kanal-Nachrichten bekommt (CircleCast-Server ab Patch 76): *Konfigurieren* an der Integration → **Was hat Vorrang?**, Circle oder Kanal. Kommen beide kurz nacheinander, bleibt die bevorzugte Art 30 Minuten die letzte Nachricht; das Event kommt in jedem Fall für jede Nachricht.
 
 ## Dashboard-Karte
 

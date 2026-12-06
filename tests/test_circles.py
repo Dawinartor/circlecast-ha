@@ -96,3 +96,32 @@ async def test_announcement_of_another_circle(hass, entry, server):
     await _tick(hass)
     assert len(events) == 1
     assert events[0]["event_type"] == "announcement" and events[0]["circle_tag"] == "OOC"
+
+
+# ---------- Channels (server Patch 76) ----------
+
+HINWEISE = {"id": "ch-abc123", "name": "Hinweise", "tag": "INFO", "color": "#10AEFF"}
+
+
+async def test_channel_message_attributes_and_event(hass, entry, server):
+    await _setup(hass, entry)
+    msg = {"id": "1764900180000-d", "text": "Stromausfall", "own": False, "at": "2026-12-05T13:03:00Z",
+           "source": "channel", "circle": HINWEISE, "channel": HINWEISE}
+    server.clear_requests()
+    server.get(f"{SERVER}/api/device/latest", json={"message": msg, "announce": None, "items": [msg]}, headers={"ETag": '"d|-"'})
+    server.post(f"{SERVER}/api/status", json=STATUS)
+    events = _events(hass)
+    await _tick(hass)
+    st = hass.states.get(SENSOR)
+    assert st.attributes["source"] == "channel"
+    assert st.attributes["channel_name"] == "Hinweise"
+    assert st.attributes["channel_tag"] == "INFO"
+    assert st.attributes["circle_tag"] == "INFO", "the card draws the channel's tag like another circle's"
+    assert len(events) == 1
+    assert events[0]["source"] == "channel" and events[0]["channel_name"] == "Hinweise"
+
+
+async def test_old_server_without_source(hass, entry, server):
+    await _setup(hass, entry)
+    st = hass.states.get(SENSOR)
+    assert st.attributes["source"] is None and st.attributes["channel_name"] is None

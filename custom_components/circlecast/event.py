@@ -23,13 +23,19 @@ async def async_setup_entry(
 
 
 def circle_fields(item: dict) -> dict:
-    """circle_name/_tag/_color of a message from another circle, None for the own circle."""
+    """circle_name/_tag/_color of a message from another circle (or of its channel), None for the
+    own circle; source ("member", "guest", "channel"; None from servers before Patch 76) and
+    channel_name/_tag for channel messages."""
     circle = item.get("circle") or {}
-    return {"circle_name": circle.get("name"), "circle_tag": circle.get("tag"), "circle_color": circle.get("color")}
+    channel = item.get("channel") or {}
+    return {
+        "circle_name": circle.get("name"), "circle_tag": circle.get("tag"), "circle_color": circle.get("color"),
+        "source": item.get("source"), "channel_name": channel.get("name"), "channel_tag": channel.get("tag"),
+    }
 
 
 class MessageEvent(CircleCastEntity, EventEntity):
-    """event_type "message" ({text, own, message_id, circle_*}) or "announcement" ({text, until, circle_*})."""
+    """event_type "message" ({text, own, message_id, circle_*, source, channel_*}) or "announcement" ({text, until, circle_*})."""
 
     _attr_event_types = [EVENT_MESSAGE, EVENT_ANNOUNCEMENT]
 
