@@ -24,7 +24,7 @@ async def async_setup_entry(
 class LastMessageSensor(CircleCastEntity, SensorEntity):
     """State = text of the newest message (what the pagers show). The dashboard card reads it."""
 
-    _unrecorded_attributes = frozenset({"announcement", "announcement_until", "quiet_from", "quiet_until"})
+    _unrecorded_attributes = frozenset({"announcement", "announcement_until", "quiet_from", "quiet_until", "channels_subscribed"})
 
     @property
     def native_value(self) -> str | None:
@@ -49,6 +49,8 @@ class LastMessageSensor(CircleCastEntity, SensorEntity):
             "source": message.get("source"),
             "channel_name": (message.get("channel") or {}).get("name"),
             "channel_tag": (message.get("channel") or {}).get("tag"),
+            # Names of the channels this device subscribed to (server from Patch 78, "Configure")
+            "channels_subscribed": [c.get("name") for c in (data.status or {}).get("channels") or [] if isinstance(c, dict) and c.get("subscribed")],
             "announcement": announce.get("text"),  # running announcement (shown for 3 minutes)
             "announcement_until": announce.get("until"),
             "quiet_from": settings.get("quietFrom"),

@@ -18,6 +18,11 @@ STATUS = {
     "queueLength": 0,
     "device": {"deviceId": "ha-abc123"},
     "settings": {"quietFrom": 22, "quietUntil": 7},
+    # Patch 78: the channels the moderator turned on, with this device's choice
+    "channels": [
+        {"id": "ch-aaaaaa", "name": "Hinweise", "tag": "INFO", "color": "#10AEFF", "type": "manual", "subscribed": True, "important": False},
+        {"id": "ch-bbbbbb", "name": "Tagesschau", "tag": "TS", "color": "", "type": "rss", "subscribed": False, "important": False},
+    ],
 }
 
 

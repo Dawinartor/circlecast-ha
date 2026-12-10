@@ -3,7 +3,7 @@
 - user:        server address + PIN -> POST /api/claim type "ha"
 - reauth:      the device was removed from the circle -> join again with a new PIN
 - reconfigure: change the server address (e.g. own domain later), token stays
-- options:     what stays on top first, circle or channel messages (POST /api/settings)
+- options:     the circle's channels this device subscribes to and which are important (POST /api/settings)
 """
 
 from __future__ import annotations
@@ -17,11 +17,11 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.selector import SelectSelector, SelectSelectorConfig, SelectSelectorMode
+from homeassistant.helpers.selector import SelectOptionDict, SelectSelector, SelectSelectorConfig, SelectSelectorMode
 
 from .api import CircleCastApi, CircleCastConnectionError, CircleCastError, normalize_server
 from .const import (
-    CONF_CIRCLE_NAME, CONF_DEVICE_ID, CONF_PIN, CONF_PRIORITY, CONF_SERVER, CONF_TOKEN, DEFAULT_SERVER, DOMAIN, PRIORITIES,
+    CONF_CIRCLE_NAME, CONF_DEVICE_ID, CONF_IMPORTANT, CONF_PIN, CONF_SERVER, CONF_SUBSCRIBED, CONF_TOKEN, DEFAULT_SERVER, DOMAIN,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -138,31 +138,59 @@ class CircleCastConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class CircleCastOptionsFlow(OptionsFlow):
-    """What stays on top first when a circle and a channel message come close together.
-    Saved on the server for this device; it decides what the "last message" is."""
+    """The channels the moderator turned on for the circle (server from Patch 78): which of them
+    this device gets, and which are important (they count like circle messages for the "last
+    message", the others give way). Saved on the server for this device, not in the options."""
+
+    def __init__(self) -> None:
+        self._channels: list[dict[str, Any]] = []
+
+    def _api(self) -> CircleCastApi:
+        entry = self.config_entry
+        return CircleCastApi(async_get_clientsession(self.hass), entry.data[CONF_SERVER], entry.data[CONF_DEVICE_ID], entry.data[CONF_TOKEN])
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         placeholders: dict[str, str] = {"error": ""}
-        current = self.config_entry.options.get(CONF_PRIORITY, "circle")
-        if user_input is not None:
-            entry = self.config_entry
-            api = CircleCastApi(
-                async_get_clientsession(self.hass), entry.data[CONF_SERVER], entry.data[CONF_DEVICE_ID], entry.data[CONF_TOKEN]
-            )
+        if user_input is None:
             try:
-                await api.settings(user_input[CONF_PRIORITY])
+                status = await self._api().status()
+            except CircleCastError as err:
+                return self.async_abort(reason="not_in_circle" if err.status == 401 else "cannot_connect")
+            except CircleCastConnectionError:
+                return self.async_abort(reason="cannot_connect")
+            self._channels = [c for c in status.get("channels") or [] if isinstance(c, dict) and c.get("id")]
+            if not self._channels:
+                return self.async_abort(reason="no_channels")
+            subscribed = [c["id"] for c in self._channels if c.get("subscribed")]
+            important = [c["id"] for c in self._channels if c.get("important")]
+        else:
+            subscribed = list(user_input.get(CONF_SUBSCRIBED) or [])
+            important = [i for i in user_input.get(CONF_IMPORTANT) or [] if i in subscribed]
+            choice = {c["id"]: {"subscribed": c["id"] in subscribed, "important": c["id"] in important} for c in self._channels}
+            try:
+                await self._api().settings(choice)
             except CircleCastError as err:
                 errors["base"] = "not_in_circle" if err.status == 401 else _error_key(err)
                 placeholders["error"] = str(err)
+            except CircleCastConnectionError:
+                errors["base"] = "cannot_connect"
             else:
-                return self.async_create_entry(data={CONF_PRIORITY: user_input[CONF_PRIORITY]})
-            current = user_input[CONF_PRIORITY]
+                # Nothing kept in the options (also drops the "priority" of 0.3.0); reload for the new "last message"
+                return self.async_create_entry(data={})
+        options = [SelectOptionDict(value=c["id"], label=_channel_label(c)) for c in self._channels]
+        selector = SelectSelector(SelectSelectorConfig(options=options, multiple=True, mode=SelectSelectorMode.LIST))
         schema = vol.Schema(
             {
-                vol.Required(CONF_PRIORITY, default=current): SelectSelector(
-                    SelectSelectorConfig(options=PRIORITIES, mode=SelectSelectorMode.LIST, translation_key="priority")
-                )
+                vol.Optional(CONF_SUBSCRIBED, default=subscribed): selector,
+                vol.Optional(CONF_IMPORTANT, default=important): selector,
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors, description_placeholders=placeholders)
+
+
+def _channel_label(channel: dict[str, Any]) -> str:
+    """"INFO · Hinweise (Feed)": tag, name and whether it is a feed or text"""
+    kind = "Feed" if channel.get("type") == "rss" else "Text"
+    tag = channel.get("tag") or ""
+    return f"{tag} · {channel.get('name', '')} ({kind})" if tag else f"{channel.get('name', '')} ({kind})"

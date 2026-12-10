@@ -124,10 +124,11 @@
   "options": {
     "step": {
       "init": {
-        "title": "Priority",
-        "description": "When a circle message and a channel message come close together, the preferred kind stays the last message for 30 minutes. {error}",
+        "title": "Channels",
+        "description": "Channels your circle receives. Important channels stay the last message for 30 minutes like circle messages, the others give way. {error}",
         "data": {
-          "priority": "What stays on top first"
+          "subscribed": "Subscribed",
+          "important": "Important"
         }
       }
     },
@@ -135,14 +136,11 @@
       "cannot_connect": "Cannot reach CircleCast.",
       "not_in_circle": "This device is no longer in the circle.",
       "unknown": "Unexpected error: {error}"
-    }
-  },
-  "selector": {
-    "priority": {
-      "options": {
-        "circle": "Circle",
-        "channel": "Channel"
-      }
+    },
+    "abort": {
+      "no_channels": "Your circle has no channels yet.",
+      "cannot_connect": "Cannot reach CircleCast.",
+      "not_in_circle": "This device is no longer in the circle."
     }
   }
 }

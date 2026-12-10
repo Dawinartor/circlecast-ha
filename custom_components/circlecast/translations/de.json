@@ -124,10 +124,11 @@
   "options": {
     "step": {
       "init": {
-        "title": "Vorrang",
-        "description": "Kommen eine Circle- und eine Kanal-Nachricht kurz nacheinander, bleibt die bevorzugte Art 30 Minuten die letzte Nachricht. {error}",
+        "title": "Kanäle",
+        "description": "Kanäle, die euer Circle bekommt. Wichtige Kanäle bleiben wie Circle-Nachrichten 30 Minuten die letzte Nachricht, die anderen weichen. {error}",
         "data": {
-          "priority": "Was hat Vorrang?"
+          "subscribed": "Abonniert",
+          "important": "Wichtig"
         }
       }
     },
@@ -135,14 +136,11 @@
       "cannot_connect": "CircleCast ist nicht erreichbar.",
       "not_in_circle": "Dieses Gerät ist nicht mehr im Circle.",
       "unknown": "Unerwarteter Fehler: {error}"
-    }
-  },
-  "selector": {
-    "priority": {
-      "options": {
-        "circle": "Circle",
-        "channel": "Kanal"
-      }
+    },
+    "abort": {
+      "no_channels": "Euer Circle hat noch keine Kanäle.",
+      "cannot_connect": "CircleCast ist nicht erreichbar.",
+      "not_in_circle": "Dieses Gerät ist nicht mehr im Circle."
     }
   }
 }

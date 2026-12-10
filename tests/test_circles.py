@@ -116,6 +116,7 @@ async def test_channel_message_attributes_and_event(hass, entry, server):
     assert st.attributes["source"] == "channel"
     assert st.attributes["channel_name"] == "Hinweise"
     assert st.attributes["channel_tag"] == "INFO"
+    assert st.attributes["channels_subscribed"] == ["Hinweise"]
     assert st.attributes["circle_tag"] == "INFO", "the card draws the channel's tag like another circle's"
     assert len(events) == 1
     assert events[0]["source"] == "channel" and events[0]["channel_name"] == "Hinweise"
