@@ -8,6 +8,8 @@ POST /api/send           {text} -> 202, the message goes into the circle's queue
 POST /api/device/leave   the device leaves the circle
 POST /api/settings       {channels: {<id>: {subscribed, important}}} the channels this device gets
                          (server from Patch 78; /api/status lists them in "channels")
+POST /api/device/iot     -> {host, deviceId, key}: own IoT Hub identity for the nudge (server from
+                         Patch 80; older servers answer 404)
 
 Errors of the server come as {"error": "<German text>"}; that text is passed on as is.
 """
@@ -136,6 +138,13 @@ class CircleCastApi:
         """Subscribes to channels or not and marks them important: {<id>: {subscribed, important}}."""
         _, data, _ = await self._request("POST", "/api/settings", {"channels": channels})
         return data or {}
+
+    async def iot(self) -> dict[str, Any]:
+        """Own IoT Hub identity (created on the first call): {host, deviceId, key}."""
+        _, data, _ = await self._request("POST", "/api/device/iot", {})
+        if not isinstance(data, dict) or not data.get("host") or not data.get("deviceId") or not data.get("key"):
+            raise CircleCastError("Unerwartete Antwort vom Server.")
+        return data
 
     async def leave(self) -> None:
         """Leaves the circle (the token stops working)."""

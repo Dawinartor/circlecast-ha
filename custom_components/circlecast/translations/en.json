@@ -66,6 +66,9 @@
           "quiet_from": {
             "name": "Quiet hours from"
           },
+          "live": {
+            "name": "Live (IoT Hub)"
+          },
           "quiet_until": {
             "name": "Quiet hours until"
           },
@@ -77,6 +80,15 @@
           },
           "channel_tag": {
             "name": "Channel tag"
+          },
+          "channel_color": {
+            "name": "Channel colour"
+          },
+          "joined_at": {
+            "name": "In the circle since"
+          },
+          "listening": {
+            "name": "Reads along in"
           }
         }
       },

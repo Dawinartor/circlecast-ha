@@ -10,12 +10,12 @@ Ein Gerät „CircleCast &lt;Circle&gt;“ mit:
 
 | Entität | Was sie tut |
 |---|---|
-| `sensor.…_letzte_nachricht` | Text der neuesten Nachricht. Attribute: `message_id`, `own` (von diesem Home Assistant gesendet), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (Nachricht eines Circles, in dem es mitliest, oder eines Kanals), `source` (`member`, `guest`, `channel`), `channel_name` / `channel_tag`, `channels_subscribed` (Namen der abonnierten Kanäle), `announcement` und `announcement_until` während einer Durchsage, `quiet_from` / `quiet_until` |
+| `sensor.…_letzte_nachricht` | Text der neuesten Nachricht. Attribute: `message_id`, `own` (von diesem Home Assistant gesendet), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (Nachricht eines Circles, in dem es mitliest, oder eines Kanals), `source` (`member`, `guest`, `channel`), `channel_name` / `channel_tag` / `channel_color`, `channels_subscribed` (Namen der abonnierten Kanäle), `announcement` und `announcement_until` während einer Durchsage, `quiet_from` / `quiet_until`, `live`, `joined_at` (seit wann dieses Gerät im Circle ist) und `listening` (Circles, in denen es mitliest, je mit `name` und `since`; Server ab Patch 80) |
 | `event.…_nachricht` | Löst bei einer neuen Nachricht aus (`event_type: message`, Daten `text`, `own`, `message_id`, `circle_*`) und bei einer Durchsage (`announcement`, Daten `text`, `until`, `circle_*`). Zwei Nachrichten in derselben Minute lösen zwei Events aus, die ältere zuerst. Nachrichten, die beim Start von Home Assistant schon da waren, lösen nicht aus. |
 | `sensor.…_heute_gesendet` | Heute von Home Assistant gesendete Nachrichten. Attribute: `max_per_day`, `remaining_today`, `waiting`, `waiting_position`, `queue_length` |
 | `notify.…_senden` | `notify.send_message` legt den Text in die Warteschlange des Circles, mit denselben Regeln wie ein Pager (Tageslimit, eine wartende Nachricht, muss aufs Display passen). Bei einer Ablehnung steht der Grund vom Server da. |
 
-Home Assistant fragt einmal pro Minute beim Server nach. Solange sich nichts geändert hat, kommt ein 304 ohne Inhalt; der Status (heute gesendet, Nachtruhe) wird nur alle 10 Minuten und nach dem Senden geholt. Home Assistant ist nicht im IoT Hub und kostet keine seiner Nachrichten.
+Ab Version 0.5.0 (CircleCast-Server ab Patch 80) bekommt Home Assistant eine eigene Identität im IoT Hub von CircleCast und hält eine MQTT-Verbindung über WebSockets (Port 443). Jede neue Nachricht oder Durchsage kommt als Anstoß im Device Twin und wird sofort geholt; sonst fragt Home Assistant nur alle 30 Minuten nach. Das Sensor-Attribut `live` zeigt, ob die Verbindung steht. Ohne sie (älterer Server oder solange sie unterbrochen ist) fragt Home Assistant wie bisher einmal pro Minute: Solange sich nichts geändert hat, kommt ein 304 ohne Inhalt. Der Status (heute gesendet, Nachtruhe) kommt höchstens alle 10 Minuten und nach dem Senden. Jeder Anstoß zählt als eine IoT-Hub-Nachricht, wie eine Nachricht an einen Pager.
 
 Die Entitäts-IDs richten sich nach der Sprache von Home Assistant (auf Englisch z. B. `sensor.…_last_message`).
 
@@ -40,6 +40,7 @@ Die Karte kommt mit der Integration, keine zweite Installation. Karte hinzufüge
 type: custom:circlecast-card
 entity: sensor.circlecast_innerer_kreis_letzte_nachricht
 standby: [logo, clock]   # Nachtruhe: beliebig aus logo, clock, date
+show_joined: true        # Zeile „Im Circle seit“ unter der Anzeige (Standard an)
 ```
 
 Sie zeigt eine laufende Durchsage (Amber-Ring), in der Nachtruhe den Standby-Bildschirm, sonst die neueste Nachricht oder das Logo. Tippen auf eine Nachricht blendet sie nur in diesem Browser aus.

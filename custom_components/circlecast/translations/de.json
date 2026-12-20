@@ -66,6 +66,9 @@
           "quiet_from": {
             "name": "Nachtruhe ab"
           },
+          "live": {
+            "name": "Live (IoT Hub)"
+          },
           "quiet_until": {
             "name": "Nachtruhe bis"
           },
@@ -77,6 +80,15 @@
           },
           "channel_tag": {
             "name": "Kanal-Kennung"
+          },
+          "channel_color": {
+            "name": "Kanal-Farbe"
+          },
+          "joined_at": {
+            "name": "Im Circle seit"
+          },
+          "listening": {
+            "name": "Liest außerdem mit"
           }
         }
       },

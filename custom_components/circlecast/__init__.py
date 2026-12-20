@@ -2,6 +2,7 @@
 
 Joins with the same 6-digit PIN as a pager (type "ha"), shows the newest message, fires an
 event for automations, sends with notify.send_message and brings its own dashboard card.
+From 0.5.0 it hears new messages at once over IoT Hub (iothub.py) instead of asking every minute.
 """
 
 from __future__ import annotations
@@ -47,11 +48,13 @@ def _api(hass: HomeAssistant, entry: CircleCastConfigEntry) -> CircleCastApi:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CircleCastConfigEntry) -> bool:
-    """Starts polling for one circle."""
+    """Starts listening for one circle (IoT Hub, else polling)."""
     coordinator = CircleCastCoordinator(hass, entry, _api(hass, entry))
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(coordinator.async_stop_link)
+    await coordinator.async_start_link()
     return True
 
 

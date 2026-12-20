@@ -6,8 +6,8 @@
   "dependencies": ["frontend", "http"],
   "documentation": "https://github.com/Dawinartor/circlecast-ha",
   "integration_type": "device",
-  "iot_class": "cloud_polling",
+  "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/Dawinartor/circlecast-ha/issues",
-  "requirements": [],
-  "version": "0.4.0"
+  "requirements": ["paho-mqtt==2.1.0"],
+  "version": "0.5.0"
 }

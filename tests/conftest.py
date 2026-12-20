@@ -52,4 +52,6 @@ def server(aioclient_mock):
     """Default answers; tests override single routes with aioclient_mock.clear_requests()."""
     aioclient_mock.get(f"{SERVER}/api/device/latest", json={"message": MESSAGE, "announce": None}, headers={"ETag": '"a|-"'})
     aioclient_mock.post(f"{SERVER}/api/status", json=STATUS)
+    # Server before Patch 80: no IoT Hub identity, Home Assistant asks every minute
+    aioclient_mock.post(f"{SERVER}/api/device/iot", status=404, json={"error": "Not found"})
     return aioclient_mock

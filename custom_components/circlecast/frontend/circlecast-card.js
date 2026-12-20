@@ -4,10 +4,12 @@
 //   type: custom:circlecast-card
 //   entity: sensor.circlecast_innerer_kreis_letzte_nachricht
 //   standby: [logo, clock]      # quiet hours: any of logo, clock, date (default logo + clock)
+//   show_joined: true           # line "Im Circle seit TT.MM.JJJJ" under the display (default on)
 //
 // What it shows, in this order: a running announcement (amber ring), the standby screen in the
 // quiet hours, the newest message until it is tapped away (only on this browser, like on the
-// app), otherwise the logo. The layout comes from circle-layout.js of the main repo
+// app), otherwise the logo. A channel message has the feed symbol and the channel's tag at
+// the bottom, no ring (like the pager since firmware v0.8.0). The layout comes from circle-layout.js of the main repo
 // (scripts/sync-layout.sh), so the text breaks exactly like on the pager.
 
 const BASE = new URL('.', import.meta.url).pathname;   // /circlecast_static/
@@ -17,10 +19,12 @@ const TZ = 'Europe/Berlin';                              // CircleCast's quiet h
 const TEXTS = {
   de: { tap: 'Tippen zum Quittieren', quiet: 'Nachtruhe – neue Nachrichten kommen danach', announce: 'Durchsage',
     missing: 'Entität nicht gefunden', offline: 'Keine Verbindung zu CircleCast',
-    entity: 'Sensor „Letzte Nachricht“', standby: 'Anzeige in der Nachtruhe', logo: 'Logo', clock: 'Uhrzeit', date: 'Datum' },
+    entity: 'Sensor „Letzte Nachricht“', standby: 'Anzeige in der Nachtruhe', logo: 'Logo', clock: 'Uhrzeit', date: 'Datum',
+    joined: 'Im Circle seit', show_joined: '„Im Circle seit“ anzeigen' },
   en: { tap: 'Tap to dismiss', quiet: 'Quiet hours – new messages come after', announce: 'Announcement',
     missing: 'Entity not found', offline: 'No connection to CircleCast',
-    entity: 'Sensor “Last message”', standby: 'Shown in the quiet hours', logo: 'Logo', clock: 'Time', date: 'Date' },
+    entity: 'Sensor “Last message”', standby: 'Shown in the quiet hours', logo: 'Logo', clock: 'Time', date: 'Date',
+    joined: 'In the circle since', show_joined: 'Show “In the circle since”' },
 };
 
 // Shared layout and font, loaded once for all cards
@@ -100,7 +104,7 @@ class CircleCastCard extends HTMLElement {
   setConfig(config) {
     if (!config || !config.entity) throw new Error('entity is required (sensor "Letzte Nachricht" of CircleCast)');
     const standby = Array.isArray(config.standby) ? config.standby.filter((p) => ['logo', 'clock', 'date'].includes(p)) : ['logo', 'clock'];
-    this._config = { ...config, standby: standby.length ? standby : ['logo'] };
+    this._config = { ...config, standby: standby.length ? standby : ['logo'], show_joined: config.show_joined !== false };
     this._key = 'circlecast-card-ack-' + config.entity;
     if (!this.shadowRoot) this._build();
     this._draw();
@@ -141,10 +145,12 @@ class CircleCastCard extends HTMLElement {
         canvas { width: 100%; max-width: 320px; aspect-ratio: 1; border-radius: 50%; cursor: pointer;
           box-shadow: 0 0 0 6px #1a1a1a, 0 0 0 7px #2a2a2a; }
         .hint { min-height: 1.3em; color: var(--secondary-text-color); font-size: 14px; text-align: center; }
+        .joined { color: var(--secondary-text-color); font-size: 12px; text-align: center; }
       </style>
-      <ha-card><canvas width="480" height="480"></canvas><div class="hint"></div></ha-card>`;
+      <ha-card><canvas width="480" height="480"></canvas><div class="hint"></div><div class="joined" hidden></div></ha-card>`;
     this._canvas = root.querySelector('canvas');
     this._hint = root.querySelector('.hint');
+    this._joined = root.querySelector('.joined');
     this._canvas.addEventListener('click', () => this._ack());
     ready.then(() => {
       window.CircleLayout.loadEmojis(() => this._draw());
@@ -192,19 +198,26 @@ class CircleCastCard extends HTMLElement {
         drawStandby(canvas, this._config.standby);
         hint = t.quiet;
       } else if (a.message_id && a.message_id !== this._acked() && st.state && st.state !== 'unknown') {
-        // From a circle this device reads along in: its tag at the bottom and a ring in its colour
-        const circle = a.circle_tag || a.circle_color ? { tag: a.circle_tag || '', color: a.circle_color || '' } : null;
-        window.CircleLayout.render(canvas, { text: st.state, kind: a.own ? 'own' : 'message', circle });
+        // A channel: feed symbol and its tag at the bottom, no ring (Patch 79). From a circle this
+        // device reads along in: its tag at the bottom and a ring in its colour
+        const channel = a.source === 'channel' ? { tag: a.channel_tag || '', color: a.channel_color || '' } : null;
+        const circle = !channel && (a.circle_tag || a.circle_color) ? { tag: a.circle_tag || '', color: a.circle_color || '' } : null;
+        window.CircleLayout.render(canvas, { text: st.state, kind: a.own ? 'own' : 'message', circle, channel });
         hint = t.tap;
       } else {
         drawLogo(blank(canvas), 120, 120, 200);
       }
     }
     this._hint.textContent = hint;
+    // "Im Circle seit" (server from Patch 80): only with a date and if not switched off
+    const joined = st && Date.parse(st.attributes.joined_at);
+    this._joined.hidden = !(this._config.show_joined && joined);
+    this._joined.textContent = this._joined.hidden ? ''
+      : t.joined + ' ' + new Date(joined).toLocaleDateString('de-DE', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' });
   }
 }
 
-// Visual editor (card configuration dialog): Home Assistant's own ha-form with two fields
+// Visual editor (card configuration dialog): Home Assistant's own ha-form with three fields
 class CircleCastCardEditor extends HTMLElement {
   setConfig(config) {
     this._config = config;
@@ -236,9 +249,10 @@ class CircleCastCardEditor extends HTMLElement {
         name: 'standby',
         selector: { select: { multiple: true, mode: 'list', options: ['logo', 'clock', 'date'].map((v) => ({ value: v, label: t[v] })) } },
       },
+      { name: 'show_joined', selector: { boolean: {} } },
     ];
     this._form.hass = this._hass;
-    this._form.data = { standby: ['logo', 'clock'], ...this._config };
+    this._form.data = { standby: ['logo', 'clock'], show_joined: true, ...this._config };
   }
 }
 

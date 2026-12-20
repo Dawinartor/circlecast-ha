@@ -10,12 +10,12 @@ One device "CircleCast &lt;circle&gt;" with:
 
 | Entity | What it does |
 |---|---|
-| `sensor.…_last_message` | Text of the newest message. Attributes: `message_id`, `own` (sent by this Home Assistant), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (message of a circle it reads along in, or of a channel), `source` (`member`, `guest`, `channel`), `channel_name` / `channel_tag`, `channels_subscribed` (names of the subscribed channels), `announcement` and `announcement_until` while an announcement runs, `quiet_from` / `quiet_until` |
+| `sensor.…_last_message` | Text of the newest message. Attributes: `message_id`, `own` (sent by this Home Assistant), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (message of a circle it reads along in, or of a channel), `source` (`member`, `guest`, `channel`), `channel_name` / `channel_tag` / `channel_color`, `channels_subscribed` (names of the subscribed channels), `announcement` and `announcement_until` while an announcement runs, `quiet_from` / `quiet_until`, `live`, `joined_at` (since when this device is in its circle) and `listening` (circles it reads along in, each with `name` and `since`; server from Patch 80) |
 | `event.…_message` | Fires on a new message (`event_type: message`, data `text`, `own`, `message_id`, `circle_*`) and on an announcement (`announcement`, data `text`, `until`, `circle_*`). Two messages within the same minute fire two events, oldest first. Messages that were already there when Home Assistant started don't fire. |
 | `sensor.…_sent_today` | Messages Home Assistant sent today. Attributes: `max_per_day`, `remaining_today`, `waiting`, `waiting_position`, `queue_length` |
 | `notify.…_send` | `notify.send_message` puts the text into the circle's queue, with the same rules as a pager (daily limit, one waiting message, must fit on the display). A refusal shows the server's reason. |
 
-Home Assistant asks the server once a minute. While nothing changed the answer is a 304 without a body, and status (sent today, quiet hours) is only fetched every 10 minutes and after sending. Home Assistant is not in IoT Hub and costs none of its messages.
+From version 0.5.0 (CircleCast server from Patch 80) Home Assistant gets its own identity in CircleCast's IoT Hub and keeps an MQTT connection over WebSockets (port 443). Each new message or announcement comes as a nudge in its device twin and is fetched right away; otherwise Home Assistant only asks every 30 minutes. The sensor attribute `live` shows whether the connection is up. Without it (older server, or while it is down) Home Assistant asks once a minute as before: while nothing changed the answer is a 304 without a body. Status (sent today, quiet hours) comes every 10 minutes at most and after sending. Each nudge counts as one IoT Hub message, like a message to a pager.
 
 Entity IDs follow the language of Home Assistant (in German e.g. `sensor.…_letzte_nachricht`).
 
@@ -40,6 +40,7 @@ The card comes with the integration, no extra install. Add a card → *By card* 
 type: custom:circlecast-card
 entity: sensor.circlecast_innerer_kreis_last_message
 standby: [logo, clock]   # quiet hours: any of logo, clock, date
+show_joined: true        # line "In the circle since" under the display (default on)
 ```
 
 It shows a running announcement (amber ring), the standby screen in the quiet hours, the newest message, or the logo. Tapping a message hides it on that browser only.
