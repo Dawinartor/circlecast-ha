@@ -131,6 +131,11 @@
       "send": {
         "name": "Senden"
       }
+    },
+    "text": {
+      "send_text": {
+        "name": "Nachricht senden"
+      }
     }
   },
   "options": {
