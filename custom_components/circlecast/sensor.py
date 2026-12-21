@@ -25,7 +25,7 @@ class LastMessageSensor(CircleCastEntity, SensorEntity):
     """State = text of the newest message (what the pagers show). The dashboard card reads it."""
 
     _unrecorded_attributes = frozenset({
-        "announcement", "announcement_until", "quiet_from", "quiet_until", "channels_subscribed", "live", "joined_at", "listening",
+        "announcement", "announcement_until", "quiet_from", "quiet_until", "channels_subscribed", "live", "joined_at", "listening", "countdown_label", "countdown_date",
     })
 
     @property
@@ -64,6 +64,9 @@ class LastMessageSensor(CircleCastEntity, SensorEntity):
             # "Im Circle seit" (server from Patch 80; older servers: empty): since when this device is
             # in its circle, and the circles it reads along in, each with its date
             "joined_at": device.get("joinedAt"),
+            # The circle's countdown while it runs (set by the moderator), for the card's standby
+            "countdown_label": ((data.status or {}).get("countdown") or {}).get("label"),
+            "countdown_date": ((data.status or {}).get("countdown") or {}).get("date"),
             "listening": [
                 {"name": c.get("name"), "since": c.get("since")}
                 for c in device.get("listens") or [] if isinstance(c, dict)

@@ -59,3 +59,17 @@ async def test_sending_keeps_the_details(hass, entry, aioclient_mock):
     assert attrs["channels_subscribed"] == ["Hinweise"]
     assert attrs["quiet_from"] == 22
     assert hass.states.get("sensor.circlecast_innerer_kreis_sent_today").state == "2"
+
+
+async def test_countdown_attributes(hass, entry, aioclient_mock):
+    _serve(aioclient_mock, STATUS | {"countdown": {"label": "Silvester", "date": "2026-12-31", "days": 10}})
+    await _setup(hass, entry)
+    attrs = hass.states.get(SENSOR).attributes
+    assert attrs["countdown_label"] == "Silvester" and attrs["countdown_date"] == "2026-12-31"
+
+
+async def test_no_countdown(hass, entry, aioclient_mock):
+    _serve(aioclient_mock, STATUS)
+    await _setup(hass, entry)
+    attrs = hass.states.get(SENSOR).attributes
+    assert attrs["countdown_label"] is None and attrs["countdown_date"] is None

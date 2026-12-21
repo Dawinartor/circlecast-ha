@@ -10,7 +10,7 @@ Ein Gerät „CircleCast &lt;Circle&gt;“ mit:
 
 | Entität | Was sie tut |
 |---|---|
-| `sensor.…_letzte_nachricht` | Text der neuesten Nachricht. Attribute: `message_id`, `own` (von diesem Home Assistant gesendet), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (Nachricht eines Circles, in dem es mitliest, oder eines Kanals), `source` (`member`, `guest`, `channel`), `channel_name` / `channel_tag` / `channel_color`, `channels_subscribed` (Namen der abonnierten Kanäle), `announcement` und `announcement_until` während einer Durchsage, `quiet_from` / `quiet_until`, `live`, `joined_at` (seit wann dieses Gerät im Circle ist) und `listening` (Circles, in denen es mitliest, je mit `name` und `since`; Server ab Patch 80) |
+| `sensor.…_letzte_nachricht` | Text der neuesten Nachricht. Attribute: `message_id`, `own` (von diesem Home Assistant gesendet), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (Nachricht eines Circles, in dem es mitliest, oder eines Kanals), `source` (`member`, `guest`, `channel`), `channel_name` / `channel_tag` / `channel_color`, `channels_subscribed` (Namen der abonnierten Kanäle), `announcement` und `announcement_until` während einer Durchsage, `quiet_from` / `quiet_until`, `live`, `joined_at` (seit wann dieses Gerät im Circle ist) und `listening` (Circles, in denen es mitliest, je mit `name` und `since`; Server ab Patch 80), `countdown_label` / `countdown_date`, solange der Countdown des Circles läuft |
 | `event.…_nachricht` | Löst bei einer neuen Nachricht aus (`event_type: message`, Daten `text`, `own`, `message_id`, `circle_*`) und bei einer Durchsage (`announcement`, Daten `text`, `until`, `circle_*`). Zwei Nachrichten in derselben Minute lösen zwei Events aus, die ältere zuerst. Nachrichten, die beim Start von Home Assistant schon da waren, lösen nicht aus. |
 | `sensor.…_heute_gesendet` | Heute von Home Assistant gesendete Nachrichten. Attribute: `max_per_day`, `remaining_today`, `waiting`, `waiting_position`, `queue_length` |
 | `notify.…_senden` | `notify.send_message` legt den Text in die Warteschlange des Circles, mit denselben Regeln wie ein Pager (Tageslimit, eine wartende Nachricht, muss aufs Display passen). Bei einer Ablehnung steht der Grund vom Server da. |
@@ -40,7 +40,7 @@ Die Karte kommt mit der Integration, keine zweite Installation. Karte hinzufüge
 ```yaml
 type: custom:circlecast-card
 entity: sensor.circlecast_innerer_kreis_letzte_nachricht
-standby: [logo, clock]   # Nachtruhe: beliebig aus logo, clock, date
+standby: [logo, clock]   # Nachtruhe: beliebig aus logo, clock, date, countdown (Aufteilung wie am Pager)
 show_joined: true        # Zeile „Im Circle seit“ unter der Anzeige (Standard an)
 fullscreen: false        # so groß wie der Bildschirm, schwarz, ohne Textzeilen (am besten in einer Ansicht mit Layout „Panel (single card)“)
 ```

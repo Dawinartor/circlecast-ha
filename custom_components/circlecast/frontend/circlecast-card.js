@@ -3,7 +3,8 @@
 //
 //   type: custom:circlecast-card
 //   entity: sensor.circlecast_innerer_kreis_letzte_nachricht
-//   standby: [logo, clock]      # quiet hours: any of logo, clock, date (default logo + clock)
+//   standby: [logo, clock]      # quiet hours: any of logo, clock, date, countdown (default logo + clock);
+//                               # laid out like on the pager, the logo as the ring along the edge
 //   show_joined: true           # line "Im Circle seit TT.MM.JJJJ" under the display (default on)
 //   fullscreen: false           # display as large as the screen, black, no text lines (best in a
 //                               # view with layout "Panel (single card)")
@@ -16,16 +17,17 @@
 
 const BASE = new URL('.', import.meta.url).pathname;   // /circlecast_static/
 const VERSION = new URL(import.meta.url).searchParams.get('v') || '';
+const STANDBY_PARTS = ['logo', 'clock', 'date', 'countdown'];   // countdown: server from Patch 80
 const TZ = 'Europe/Berlin';                              // CircleCast's quiet hours are Berlin time
 
 const TEXTS = {
   de: { tap: 'Tippen zum Quittieren', quiet: 'Nachtruhe – neue Nachrichten kommen danach', announce: 'Durchsage',
     missing: 'Entität nicht gefunden', offline: 'Keine Verbindung zu CircleCast',
-    entity: 'Sensor „Letzte Nachricht“', standby: 'Anzeige in der Nachtruhe', logo: 'Logo', clock: 'Uhrzeit', date: 'Datum',
+    entity: 'Sensor „Letzte Nachricht“', standby: 'Anzeige in der Nachtruhe', logo: 'Logo', clock: 'Uhrzeit', date: 'Datum', countdown: 'Countdown',
     joined: 'Im Circle seit', show_joined: '„Im Circle seit“ anzeigen', fullscreen: 'Vollbild (für eine Panel-Ansicht)' },
   en: { tap: 'Tap to dismiss', quiet: 'Quiet hours – new messages come after', announce: 'Announcement',
     missing: 'Entity not found', offline: 'No connection to CircleCast',
-    entity: 'Sensor “Last message”', standby: 'Shown in the quiet hours', logo: 'Logo', clock: 'Time', date: 'Date',
+    entity: 'Sensor “Last message”', standby: 'Shown in the quiet hours', logo: 'Logo', clock: 'Time', date: 'Date', countdown: 'Countdown',
     joined: 'In the circle since', show_joined: 'Show “In the circle since”', fullscreen: 'Full screen (for a panel view)' },
 };
 
@@ -82,31 +84,43 @@ function drawLogo(ctx, cx, cy, size, color = '#1D9E75') {
   }
 }
 
-function drawStandby(canvas, parts) {
+// Standby like on the pager and in the app (Patch 74): the logo as the ring along the edge, clock,
+// date and the circle's countdown laid out by the same table as the firmware
+// (CircleLayout.standbyLayout). countdown: { label, date } of the sensor's attributes, or null
+function drawStandby(canvas, parts, countdown) {
   const ctx = blank(canvas);
   const now = new Date();
-  const lines = [];
-  if (parts.includes('clock')) lines.push({ text: now.toLocaleTimeString('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }), size: 40 });
-  // With the year, like the app's standby (Patch 83); de-DE already ends day and month with a dot
-  if (parts.includes('date')) lines.push({ text: now.toLocaleDateString('de-DE', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' }), size: 18 });
-  const logo = parts.includes('logo') ? (lines.length ? 70 : 150) : 0;
-  const total = logo + lines.reduce((h, l) => h + l.size + 12, 0);
-  let y = 120 - total / 2;
-  if (logo) { drawLogo(ctx, 120, y + logo / 2, logo); y += logo + 12; }
-  ctx.fillStyle = '#9a978e';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  for (const l of lines) {
-    ctx.font = `600 ${l.size}px "JetBrains Mono", ui-monospace, monospace`;
-    ctx.fillText(l.text, 120, y + l.size / 2);
-    y += l.size + 12;
+  const L = window.CircleLayout;
+  const value = countdown ? L.countdownText(L.daysUntil(countdown.date, now)) : null;
+  const shown = parts.filter((p) => p !== 'countdown' || value);
+  if (parts.includes('logo')) drawLogo(ctx, 120, 120, 240);
+  const row = L.standbyLayout(shown);
+  if (!row) return;
+  const line = (text, y, size, color) => {
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `600 ${size}px "JetBrains Mono", ui-monospace, monospace`;
+    ctx.fillText(text, 120, y);
+  };
+  const muted = '#9a978e';
+  if (row.clock) line(now.toLocaleTimeString('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }), row.clock, row.clockFont === 48 ? 40 : 28, '#fff');
+  // Day, month and year as "21.12.2026", built from the parts: browsers differ in the trailing dot
+  if (row.date) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('de-DE', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' })
+      .formatToParts(now).map((x) => [x.type, x.value]));
+    line(`${p.day}.${p.month}.${p.year}`, row.date, 18, row.clock || row.value ? muted : '#fff');
+  }
+  if (row.value) {
+    line(value, row.value, 18, '#fff');
+    line(countdown.label, row.label, 13, muted);
   }
 }
 
 class CircleCastCard extends HTMLElement {
   setConfig(config) {
     if (!config || !config.entity) throw new Error('entity is required (sensor "Letzte Nachricht" of CircleCast)');
-    const standby = Array.isArray(config.standby) ? config.standby.filter((p) => ['logo', 'clock', 'date'].includes(p)) : ['logo', 'clock'];
+    const standby = Array.isArray(config.standby) ? config.standby.filter((p) => STANDBY_PARTS.includes(p)) : ['logo', 'clock'];
     this._config = { ...config, standby: standby.length ? standby : ['logo'], show_joined: config.show_joined !== false, fullscreen: config.fullscreen === true };
     this.toggleAttribute('fullscreen', this._config.fullscreen);
     this._key = 'circlecast-card-ack-' + config.entity;
@@ -219,7 +233,8 @@ class CircleCastCard extends HTMLElement {
         window.CircleLayout.render(canvas, { text: a.announcement, kind: 'announce' });
         hint = t.announce;
       } else if (isQuiet(a.quiet_from, a.quiet_until)) {
-        drawStandby(canvas, this._config.standby);
+        const countdown = a.countdown_label && a.countdown_date ? { label: a.countdown_label, date: a.countdown_date } : null;
+        drawStandby(canvas, this._config.standby, countdown);
         hint = t.quiet;
       } else if (a.message_id && a.message_id !== this._acked() && st.state && st.state !== 'unknown') {
         // A channel: feed symbol and its tag at the bottom, no ring (Patch 79). From a circle this
@@ -271,7 +286,7 @@ class CircleCastCardEditor extends HTMLElement {
       { name: 'entity', required: true, selector: { entity: { filter: { domain: 'sensor', integration: 'circlecast' } } } },
       {
         name: 'standby',
-        selector: { select: { multiple: true, mode: 'list', options: ['logo', 'clock', 'date'].map((v) => ({ value: v, label: t[v] })) } },
+        selector: { select: { multiple: true, mode: 'list', options: STANDBY_PARTS.map((v) => ({ value: v, label: t[v] })) } },
       },
       { name: 'show_joined', selector: { boolean: {} } },
       { name: 'fullscreen', selector: { boolean: {} } },

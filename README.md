@@ -10,7 +10,7 @@ One device "CircleCast &lt;circle&gt;" with:
 
 | Entity | What it does |
 |---|---|
-| `sensor.…_last_message` | Text of the newest message. Attributes: `message_id`, `own` (sent by this Home Assistant), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (message of a circle it reads along in, or of a channel), `source` (`member`, `guest`, `channel`), `channel_name` / `channel_tag` / `channel_color`, `channels_subscribed` (names of the subscribed channels), `announcement` and `announcement_until` while an announcement runs, `quiet_from` / `quiet_until`, `live`, `joined_at` (since when this device is in its circle) and `listening` (circles it reads along in, each with `name` and `since`; server from Patch 80) |
+| `sensor.…_last_message` | Text of the newest message. Attributes: `message_id`, `own` (sent by this Home Assistant), `sent_at`, `circle_name` / `circle_tag` / `circle_color` (message of a circle it reads along in, or of a channel), `source` (`member`, `guest`, `channel`), `channel_name` / `channel_tag` / `channel_color`, `channels_subscribed` (names of the subscribed channels), `announcement` and `announcement_until` while an announcement runs, `quiet_from` / `quiet_until`, `live`, `joined_at` (since when this device is in its circle) and `listening` (circles it reads along in, each with `name` and `since`; server from Patch 80), `countdown_label` / `countdown_date` while the circle's countdown runs |
 | `event.…_message` | Fires on a new message (`event_type: message`, data `text`, `own`, `message_id`, `circle_*`) and on an announcement (`announcement`, data `text`, `until`, `circle_*`). Two messages within the same minute fire two events, oldest first. Messages that were already there when Home Assistant started don't fire. |
 | `sensor.…_sent_today` | Messages Home Assistant sent today. Attributes: `max_per_day`, `remaining_today`, `waiting`, `waiting_position`, `queue_length` |
 | `notify.…_send` | `notify.send_message` puts the text into the circle's queue, with the same rules as a pager (daily limit, one waiting message, must fit on the display). A refusal shows the server's reason. |
@@ -40,7 +40,7 @@ The card comes with the integration, no extra install. Add a card → *By card* 
 ```yaml
 type: custom:circlecast-card
 entity: sensor.circlecast_innerer_kreis_last_message
-standby: [logo, clock]   # quiet hours: any of logo, clock, date
+standby: [logo, clock]   # quiet hours: any of logo, clock, date, countdown (laid out like on the pager)
 show_joined: true        # line "In the circle since" under the display (default on)
 fullscreen: false        # as large as the screen, black, no text lines (best in a view with layout "Panel (single card)")
 ```

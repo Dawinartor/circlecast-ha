@@ -89,6 +89,12 @@
           },
           "listening": {
             "name": "Liest außerdem mit"
+          },
+          "countdown_label": {
+            "name": "Countdown"
+          },
+          "countdown_date": {
+            "name": "Countdown-Datum"
           }
         }
       },
