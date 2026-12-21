@@ -42,6 +42,7 @@ type: custom:circlecast-card
 entity: sensor.circlecast_innerer_kreis_letzte_nachricht
 standby: [logo, clock]   # Nachtruhe: beliebig aus logo, clock, date
 show_joined: true        # Zeile „Im Circle seit“ unter der Anzeige (Standard an)
+fullscreen: false        # so groß wie der Bildschirm, schwarz, ohne Textzeilen (am besten in einer Ansicht mit Layout „Panel (single card)“)
 ```
 
 Sie zeigt eine laufende Durchsage (Amber-Ring), in der Nachtruhe den Standby-Bildschirm, sonst die neueste Nachricht oder das Logo. Tippen auf eine Nachricht blendet sie nur in diesem Browser aus.

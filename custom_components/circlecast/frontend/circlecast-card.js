@@ -5,6 +5,8 @@
 //   entity: sensor.circlecast_innerer_kreis_letzte_nachricht
 //   standby: [logo, clock]      # quiet hours: any of logo, clock, date (default logo + clock)
 //   show_joined: true           # line "Im Circle seit TT.MM.JJJJ" under the display (default on)
+//   fullscreen: false           # display as large as the screen, black, no text lines (best in a
+//                               # view with layout "Panel (single card)")
 //
 // What it shows, in this order: a running announcement (amber ring), the standby screen in the
 // quiet hours, the newest message until it is tapped away (only on this browser, like on the
@@ -20,11 +22,11 @@ const TEXTS = {
   de: { tap: 'Tippen zum Quittieren', quiet: 'Nachtruhe – neue Nachrichten kommen danach', announce: 'Durchsage',
     missing: 'Entität nicht gefunden', offline: 'Keine Verbindung zu CircleCast',
     entity: 'Sensor „Letzte Nachricht“', standby: 'Anzeige in der Nachtruhe', logo: 'Logo', clock: 'Uhrzeit', date: 'Datum',
-    joined: 'Im Circle seit', show_joined: '„Im Circle seit“ anzeigen' },
+    joined: 'Im Circle seit', show_joined: '„Im Circle seit“ anzeigen', fullscreen: 'Vollbild (für eine Panel-Ansicht)' },
   en: { tap: 'Tap to dismiss', quiet: 'Quiet hours – new messages come after', announce: 'Announcement',
     missing: 'Entity not found', offline: 'No connection to CircleCast',
     entity: 'Sensor “Last message”', standby: 'Shown in the quiet hours', logo: 'Logo', clock: 'Time', date: 'Date',
-    joined: 'In the circle since', show_joined: 'Show “In the circle since”' },
+    joined: 'In the circle since', show_joined: 'Show “In the circle since”', fullscreen: 'Full screen (for a panel view)' },
 };
 
 // Shared layout and font, loaded once for all cards
@@ -85,7 +87,8 @@ function drawStandby(canvas, parts) {
   const now = new Date();
   const lines = [];
   if (parts.includes('clock')) lines.push({ text: now.toLocaleTimeString('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }), size: 40 });
-  if (parts.includes('date')) lines.push({ text: now.toLocaleDateString('de-DE', { timeZone: TZ, day: '2-digit', month: '2-digit' }) + '.', size: 18 });
+  // With the year, like the app's standby (Patch 83); de-DE already ends day and month with a dot
+  if (parts.includes('date')) lines.push({ text: now.toLocaleDateString('de-DE', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' }), size: 18 });
   const logo = parts.includes('logo') ? (lines.length ? 70 : 150) : 0;
   const total = logo + lines.reduce((h, l) => h + l.size + 12, 0);
   let y = 120 - total / 2;
@@ -104,7 +107,8 @@ class CircleCastCard extends HTMLElement {
   setConfig(config) {
     if (!config || !config.entity) throw new Error('entity is required (sensor "Letzte Nachricht" of CircleCast)');
     const standby = Array.isArray(config.standby) ? config.standby.filter((p) => ['logo', 'clock', 'date'].includes(p)) : ['logo', 'clock'];
-    this._config = { ...config, standby: standby.length ? standby : ['logo'], show_joined: config.show_joined !== false };
+    this._config = { ...config, standby: standby.length ? standby : ['logo'], show_joined: config.show_joined !== false, fullscreen: config.fullscreen === true };
+    this.toggleAttribute('fullscreen', this._config.fullscreen);
     this._key = 'circlecast-card-ack-' + config.entity;
     if (!this.shadowRoot) this._build();
     this._draw();
@@ -137,6 +141,18 @@ class CircleCastCard extends HTMLElement {
 
   disconnectedCallback() { clearInterval(this._timer); }
 
+  // Draws at the size the canvas really has on screen (× pixel ratio), so the display stays sharp
+  // also in full screen; all drawing works in 240 × 240 units and scales with canvas.width
+  _fit() {
+    const css = this._canvas.getBoundingClientRect().width;
+    if (!css) return;
+    const px = Math.max(240, Math.min(2048, Math.round(css * (window.devicePixelRatio || 1))));
+    if (Math.abs(px - this._canvas.width) < 8) return;
+    this._canvas.width = px;
+    this._canvas.height = px;
+    this._draw();
+  }
+
   _build() {
     const root = this.attachShadow({ mode: 'open' });
     root.innerHTML = `
@@ -146,12 +162,20 @@ class CircleCastCard extends HTMLElement {
           box-shadow: 0 0 0 6px #1a1a1a, 0 0 0 7px #2a2a2a; }
         .hint { min-height: 1.3em; color: var(--secondary-text-color); font-size: 14px; text-align: center; }
         .joined { color: var(--secondary-text-color); font-size: 12px; text-align: center; }
+        /* Full screen: black like the pager, as large as width and height allow, no text lines */
+        :host([fullscreen]) { --cc-free: calc(100vh - var(--header-height, 56px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+          --cc-free: calc(100dvh - var(--header-height, 56px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+        :host([fullscreen]) ha-card { padding: 0; gap: 0; justify-content: center; min-height: var(--cc-free);
+          background: #000; border: none; border-radius: 0; box-shadow: none; }
+        :host([fullscreen]) canvas { max-width: min(100%, var(--cc-free)); box-shadow: none; }
+        :host([fullscreen]) .hint, :host([fullscreen]) .joined { display: none; }
       </style>
       <ha-card><canvas width="480" height="480"></canvas><div class="hint"></div><div class="joined" hidden></div></ha-card>`;
     this._canvas = root.querySelector('canvas');
     this._hint = root.querySelector('.hint');
     this._joined = root.querySelector('.joined');
     this._canvas.addEventListener('click', () => this._ack());
+    if (window.ResizeObserver) new ResizeObserver(() => this._fit()).observe(this._canvas);
     ready.then(() => {
       window.CircleLayout.loadEmojis(() => this._draw());
       this._draw();
@@ -217,7 +241,7 @@ class CircleCastCard extends HTMLElement {
   }
 }
 
-// Visual editor (card configuration dialog): Home Assistant's own ha-form with three fields
+// Visual editor (card configuration dialog): Home Assistant's own ha-form with four fields
 class CircleCastCardEditor extends HTMLElement {
   setConfig(config) {
     this._config = config;
@@ -250,9 +274,10 @@ class CircleCastCardEditor extends HTMLElement {
         selector: { select: { multiple: true, mode: 'list', options: ['logo', 'clock', 'date'].map((v) => ({ value: v, label: t[v] })) } },
       },
       { name: 'show_joined', selector: { boolean: {} } },
+      { name: 'fullscreen', selector: { boolean: {} } },
     ];
     this._form.hass = this._hass;
-    this._form.data = { standby: ['logo', 'clock'], show_joined: true, ...this._config };
+    this._form.data = { standby: ['logo', 'clock'], show_joined: true, fullscreen: false, ...this._config };
   }
 }
 

@@ -42,6 +42,7 @@ type: custom:circlecast-card
 entity: sensor.circlecast_innerer_kreis_last_message
 standby: [logo, clock]   # quiet hours: any of logo, clock, date
 show_joined: true        # line "In the circle since" under the display (default on)
+fullscreen: false        # as large as the screen, black, no text lines (best in a view with layout "Panel (single card)")
 ```
 
 It shows a running announcement (amber ring), the standby screen in the quiet hours, the newest message, or the logo. Tapping a message hides it on that browser only.
