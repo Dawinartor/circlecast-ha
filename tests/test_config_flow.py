@@ -38,6 +38,9 @@ async def test_errors(hass, aioclient_mock):
     cases = [
         (403, {"error": "PIN ungültig oder abgelaufen."}, "invalid_pin"),
         (403, {"error": "In diesem Circle sind App und Home Assistant nicht freigeschaltet."}, "apps_not_allowed"),
+        (403, {"error": "Dieser Circle ist voll, mehr als 12 Geräte gehen nicht."}, "circle_full"),
+        (400, {"error": "Diese PIN ist zum Beitreten mit einem Gerät, das schon in einem Circle ist."}, "wrong_pin_kind"),
+        (400, {"error": "Diese PIN ist für einen Betreiber-Pager."}, "wrong_pin_kind"),
         (429, {"error": "Zu viele Versuche."}, "too_many_attempts"),
         (500, None, "unknown"),
     ]

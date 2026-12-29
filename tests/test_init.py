@@ -1,21 +1,19 @@
-"""Entities, events, sending, removal from the circle, leaving."""
+"""Entities, events, removal from the circle, leaving."""
 
 from datetime import timedelta
 
-import pytest
-
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+from custom_components.circlecast.const import DOMAIN
 
 from .conftest import MESSAGE, SERVER, STATUS
 
 SENSOR = "sensor.circlecast_innerer_kreis_last_message"
-TODAY = "sensor.circlecast_innerer_kreis_sent_today"
 EVENT = "event.circlecast_innerer_kreis_message"
-NOTIFY = "notify.circlecast_innerer_kreis_send"
 
 
 async def _setup(hass, entry):
@@ -34,15 +32,13 @@ async def test_entities(hass, entry, server):
     st = hass.states.get(SENSOR)
     assert st.state == "Hallo Circle"
     assert st.attributes["message_id"] == MESSAGE["id"]
-    assert st.attributes["quiet_from"] == 22 and st.attributes["own"] is False
-    today = hass.states.get(TODAY)
-    assert today.state == "1" and today.attributes["max_per_day"] == 3
+    assert st.attributes["quiet_from"] == 22 and st.attributes["kind"] == "text"
     # what was there at start-up does not fire
     assert hass.states.get(EVENT).state == "unknown"
     # the card is served and loaded with the version (cache busting after updates)
     js_url = hass.data["circlecast_test_js_url"]
     assert js_url.called
-    assert js_url.call_args[0][1] == "/circlecast_static/circlecast-card.js?v=0.5.3"
+    assert js_url.call_args[0][1] == "/circlecast_static/circlecast-card.js?v=0.6.0"
     # the token goes in the header
     assert server.mock_calls[0][3]["Authorization"] == "Bearer ha-abc123:tok"
 
@@ -79,26 +75,21 @@ async def test_etag_and_event(hass, entry, server):
     assert hass.states.get(SENSOR).attributes["announcement"] == "Pizza!"
     types = [s.attributes["event_type"] for s in events]
     assert types == ["message", "announcement"]
-    assert events[0].attributes["text"] == "Neu" and events[0].attributes["own"] is True
+    assert events[0].attributes["text"] == "Neu" and events[0].attributes["kind"] == "text"
     assert hass.states.get(EVENT).attributes["event_type"] == "announcement"
 
 
-async def test_send(hass, entry, server):
-    await _setup(hass, entry)
-    server.post(f"{SERVER}/api/send", json={"ok": True, "status": STATUS | {"sentToday": 2}}, status=202)
-    await hass.services.async_call("notify", "send_message", {"entity_id": NOTIFY, "message": "Hi"}, blocking=True)
-    send = [c for c in server.mock_calls if str(c[1]).endswith("/api/send")][0]
-    assert send[2] == {"text": "Hi"}
-    assert hass.states.get(TODAY).state == "2"
-    # quiet hours are kept although /api/send does not return them
-    assert hass.states.get(SENSOR).attributes["quiet_from"] == 22
-
-
-async def test_send_refused(hass, entry, server):
-    await _setup(hass, entry)
-    server.post(f"{SERVER}/api/send", status=429, json={"error": "Du hast heute schon 3 Nachrichten gesendet."})
-    with pytest.raises(HomeAssistantError, match="heute schon 3"):
-        await hass.services.async_call("notify", "send_message", {"entity_id": NOTIFY, "message": "Hi"}, blocking=True)
+async def test_only_receives(hass, entry, server):
+    """No entity can send, and what older versions left in the registry is gone."""
+    registry = er.async_get(hass)
+    entry.add_to_hass(hass)
+    for domain, key in (("notify", "send"), ("text", "send_text"), ("sensor", "sent_today")):
+        registry.async_get_or_create(domain, DOMAIN, f"{entry.entry_id}-{key}", config_entry=entry)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    left = {e.entity_id.split(".")[0] for e in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert left == {"sensor", "event", "image"}
+    assert not hasattr(entry.runtime_data.api, "send")
 
 
 async def test_removed_starts_reauth(hass, entry, server):

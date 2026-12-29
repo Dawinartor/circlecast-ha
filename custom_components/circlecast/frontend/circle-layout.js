@@ -9,6 +9,12 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.CircleLayout = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
+  // The words in the page's language (i18n.js); without it they stay German
+  const I = typeof self !== 'undefined' ? self.I18n : null;
+  const plain = (text, ...v) => text.replace(/\{(\d)\}/g, (all, i) => v[i] ?? all);
+  const T = I ? I.t : plain;
+  // On the round display only where it is the page's own (app); elsewhere it shows what the pager shows
+  const D = (text, ...v) => (I && I.display ? I.t : plain)(text, ...v);
   const FONTS = {
     20: { size: 20, advance: 12, height: 27 },
     14: { size: 14, advance: 8, height: 20 },
@@ -52,16 +58,16 @@
   // Twemoji graphics (c) Twitter, Inc and other contributors, CC-BY 4.0 (brand/emoji/twemoji).
   // admin: only the admin page offers it and the backend refuses it from the send page; every pager shows it.
   const EMOJIS = [
-    { char: '\u{1F6A8}', name: 'siren', label: 'Blaulicht' },
-    { char: '\u{1F338}', name: 'blossom', label: 'Kirschblüte' },
-    { char: '\u2764', name: 'heart', label: 'Herz' },
-    { char: '\u{1F389}', name: 'party', label: 'Party' },
-    { char: '\u{1F602}', name: 'laugh', label: 'Tränen lachen' },
-    { char: '\u{1F4D6}', name: 'book', label: 'Buch' },
-    { char: '\u{1F355}', name: 'pizza', label: 'Pizza' },
-    { char: '\u2600', name: 'sun', label: 'Sonne' },
-    { char: '\u{1F62D}', name: 'sob', label: 'Weinen' },
-    { char: '\u2615', name: 'coffee', label: 'Kaffee' },
+    { char: '\u{1F6A8}', name: 'siren', label: T('Blaulicht') },
+    { char: '\u{1F338}', name: 'blossom', label: T('Kirschblüte') },
+    { char: '\u2764', name: 'heart', label: T('Herz') },
+    { char: '\u{1F389}', name: 'party', label: T('Party') },
+    { char: '\u{1F602}', name: 'laugh', label: T('Tränen lachen') },
+    { char: '\u{1F4D6}', name: 'book', label: T('Buch') },
+    { char: '\u{1F355}', name: 'pizza', label: T('Pizza') },
+    { char: '\u2600', name: 'sun', label: T('Sonne') },
+    { char: '\u{1F62D}', name: 'sob', label: T('Weinen') },
+    { char: '\u2615', name: 'coffee', label: T('Kaffee') },
     { char: '\u2B55', name: 'circle-client', label: 'Client Circle', admin: true },
     { char: '\uE000', name: 'circle-admin', label: 'Admin Circle', admin: true },
   ];
@@ -80,6 +86,7 @@
   // Same cleanup as the backend: single spaces, at most one empty line, no blanks at line ends
   function normalize(text) {
     return String(text ?? '')
+      .normalize('NFC')
       .replace(/[\uFE0E\uFE0F]/g, '')               // variation selectors (❤️ = ❤ + U+FE0F)
       .replace(/\r\n?/g, '\n')
       .split('\n').map((line) => line.replace(/\s+/g, ' ').trim()).join('\n')
@@ -95,6 +102,14 @@
   // but the admin also the admin-only emojis. They get the same message as any other such character.
   function unsupported(text, { admin = false } = {}) {
     return [...new Set([...normalize(text)].filter((ch) => !hasGlyph(ch) || (!admin && EMOJI.get(ch)?.admin)))];
+  }
+
+  // Letters the pager has no glyph for (ş, ж, 你 …) get their own words (Patch 123), or null if chars
+  // (from unsupported) has none. The text itself is never changed.
+  function letterHint(chars) {
+    const letters = (chars || []).filter((ch) => /[\p{L}\p{M}]/u.test(ch) && !EMOJI.has(ch));
+    if (!letters.length) return null;
+    return T('Der Pager kennt nur einfache lateinische Buchstaben (A–Z, ä, ö, ü). Nicht möglich: {0}', letters.slice(0, 4).join(' ') + (letters.length > 4 ? ' …' : ''));
   }
 
   // The emojis someone may send: all for the admin, the others without the admin-only ones
@@ -192,7 +207,9 @@
   // (no own dot). With an announcement: header, text in the middle, tag.
   // channel { tag, color } (Patch 79): a channel message, the same place for the text, at the
   // bottom the feed symbol and the tag in the channel's colour, no ring.
-  function render(canvas, { text = '', kind = 'message', admin = false, circle = null, channel = null } = {}) {
+  // vault { state, seats } (Patch 134): a secret message, "text" is what may be read right now. Its cables
+  // are dots on the edge, a letter whose cable is in has the colour of the cable (firmware v0.10.0).
+  function render(canvas, { text = '', kind = 'message', admin = false, circle = null, channel = null, vault = null } = {}) {
     if (channel) circle = null;
     const strict = layout(text, true, { admin, footer: kind === 'announce' });
     const result = !strict.fits ? strict
@@ -215,13 +232,16 @@
     if (!result.fits) {
       ctx.fillStyle = COLORS.error;
       ctx.font = font(14);
-      ctx.fillText(result.unsupported ? 'Zeichen kann der' : 'Nachricht zu lang', 120, 110);
-      ctx.fillText(result.unsupported ? 'Pager nicht zeigen' : 'für das Display', 120, 134);
+      ctx.fillText(result.unsupported ? T('Zeichen kann der') : T('Nachricht zu lang'), 120, 110);
+      ctx.fillText(result.unsupported ? T('Pager nicht zeigen') : T('für das Display'), 120, 134);
     } else {
       ctx.fillStyle = COLORS.text;
       ctx.font = font(result.font);
       if (result.big) drawEmoji(ctx, result.big, 120 - EMOJI_PX.big / 2, 120 + result.yShift - EMOJI_PX.big / 2, EMOJI_PX.big);
-      for (const l of result.lines) drawLine(ctx, l.text, l.y, FONTS[result.font]);
+      const cables = vault ? vaultSeats(vault) : [];
+      const letters = cables.length && vault.state !== 'cracked' ? vaultLetters(text, cables, vault.state) : null;
+      for (const l of result.lines) drawLine(ctx, l.text, l.y, FONTS[result.font], letters);
+      for (const s of cables) drawCable(ctx, s, vault.state);
 
       if (circle) {                  // another circle: its tag at the bottom, ring in its colour
         const color = circle.color || COLORS.foreign;
@@ -248,7 +268,7 @@
       if (kind === 'announce') {    // amber header and ring, like showAnnouncement
         ctx.fillStyle = COLORS.announce;
         ctx.font = font(14);
-        ctx.fillText('Durchsage', 120, HEADER_Y);
+        ctx.fillText(D('Durchsage'), 120, HEADER_Y);
         ctx.strokeStyle = COLORS.announce;
         ctx.lineWidth = 3.5;
         ctx.beginPath();
@@ -310,12 +330,40 @@
   }
 
   // One line centered at x = 120, emojis as pictures in a cell two characters wide (like drawLineE)
-  function drawLine(ctx, text, y, font) {
-    if (![...text].some((ch) => EMOJI.has(ch))) { ctx.fillText(text, 120, y); return; }
+  // ---------- Secret messages (backend/src/lib/vault.js vaultView) ----------
+  const VAULT = { noise: '#8f8c82', ash: '#5c5a52', dotR: 114, dot: 5.5 };
+  // "2:00B6E7:1,4:FF699C:0" -> [{ at, color, plug }], plug: 0 open, 1 right, 2 burnt
+  const vaultSeats = (vault) => String(vault.seats || '').split(',').map((s) => s.match(/^(\d{1,2}):([0-9A-F]{6}):([012])$/i)).filter(Boolean)
+    .map((m) => ({ at: Number(m[1]), color: '#' + m[2], plug: Number(m[3]) }));
+  // Gives every letter its colour, in the order they are drawn. The i-th one that is no space belongs
+  // to the cable i % n; a hyphen the layout put in at the end of a line belongs to none.
+  function vaultLetters(text, cables, state) {
+    const all = [...normalize(text)].filter((ch) => ch !== ' ' && ch !== '\n');
+    let i = 0;
+    return (ch) => {
+      if (ch === ' ' || ch !== all[i]) return VAULT.noise;
+      const c = cables[i++ % cables.length];
+      return state === 'open' && c.plug === 1 ? c.color : VAULT.noise;
+    };
+  }
+  function drawCable(ctx, s, state) {
+    const a = (s.at * 30 - 120) * Math.PI / 180;
+    ctx.beginPath();
+    ctx.arc(120 + VAULT.dotR * Math.cos(a), 120 + VAULT.dotR * Math.sin(a), VAULT.dot - 1, 0, Math.PI * 2);
+    ctx.fillStyle = state === 'lost' || s.plug === 2 ? VAULT.ash : s.plug === 1 ? s.color : '#000';
+    ctx.strokeStyle = state === 'lost' || s.plug === 2 ? VAULT.ash : s.color;
+    ctx.lineWidth = 2;
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  function drawLine(ctx, text, y, font, colorOf = null) {
+    if (!colorOf && ![...text].some((ch) => EMOJI.has(ch))) { ctx.fillText(text, 120, y); return; }
     let x = 120 - Math.trunc(width(text, font) / 2);
     const px = EMOJI_PX[font.size];
     ctx.textAlign = 'left';
     for (const ch of text) {
+      if (colorOf) ctx.fillStyle = colorOf(ch);
       if (EMOJI.has(ch)) drawEmoji(ctx, ch, x + (2 * font.advance - px) / 2, y - Math.trunc(px / 2), px);
       else ctx.fillText(ch, x, y);
       x += cells(ch) * font.advance;
@@ -362,12 +410,12 @@
     toggle.type = 'button';
     toggle.className = 'emoji-toggle';
     toggle.innerHTML = SMILEY;
-    toggle.setAttribute('aria-label', 'Emoji einfügen');
+    toggle.setAttribute('aria-label', T('Emoji einfügen'));
     toggle.setAttribute('aria-expanded', 'false');
     const pop = document.createElement('div');
     pop.className = 'emoji-pop';
     pop.setAttribute('role', 'group');
-    pop.setAttribute('aria-label', 'Emojis');
+    pop.setAttribute('aria-label', T('Emojis'));
     pop.hidden = true;
     wrap.append(toggle, pop);
 
@@ -446,13 +494,14 @@
   }
 
   // Value line of the countdown, as on the pager (firmware lib/standby_logic/countdown.cpp); null = past
-  function countdownText(days) {
+  // say: I18n.t for a line in the page around the display
+  function countdownText(days, say = D) {
     if (days === null || days < 0) return null;
-    if (days === 0) return 'heute';
-    if (days === 1) return 'noch 1 Tag';
-    return 'noch ' + Math.min(days, COUNTDOWN_MAX_DAYS) + ' Tage';
+    if (days === 0) return say('heute');
+    if (days === 1) return say('noch 1 Tag');
+    return say('noch {0} Tage', Math.min(days, COUNTDOWN_MAX_DAYS));
   }
 
-  return { STANDBY_LAYOUT, COUNTDOWN_LABEL_MAX, COUNTDOWN_MAX_DAYS, standbyLayout, daysUntil, countdownText,
-    EMOJIS, CIRCLE_COLORS, TAG_MAX, FEED_ICON, emojisFor, normalize, length, unsupported, emojiOnly, layout, fits, render, setAssetBase, loadEmojis, emojiPicker };
+  return { vaultSeats, STANDBY_LAYOUT, COUNTDOWN_LABEL_MAX, COUNTDOWN_MAX_DAYS, standbyLayout, daysUntil, countdownText,
+    EMOJIS, CIRCLE_COLORS, TAG_MAX, FEED_ICON, emojisFor, normalize, length, unsupported, letterHint, emojiOnly, layout, fits, render, setAssetBase, loadEmojis, emojiPicker };
 });

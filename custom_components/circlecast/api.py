@@ -3,13 +3,15 @@
 POST /api/claim          {pin, type: "ha"} -> {deviceId, token, circle: {name}}
 GET  /api/device/latest  newest message and running announcement, ETag / 304;
                          ?after=<at> also the messages sent since ("items", server from Patch 72b)
-POST /api/status         {details: true} -> sentToday, rules, settings (quiet hours)
-POST /api/send           {text} -> 202, the message goes into the circle's queue
+GET  /api/device/image   ?id=<ref> -> the JPEG of a picture message (server from Patch 93)
+POST /api/status         {details: true} -> settings (quiet hours), countdown, channels, device
 POST /api/device/leave   the device leaves the circle
 POST /api/settings       {channels: {<id>: {subscribed, important}}} the channels this device gets
                          (server from Patch 78; /api/status lists them in "channels")
 POST /api/device/iot     -> {host, deviceId, key}: own IoT Hub identity for the nudge (server from
                          Patch 80; older servers answer 404)
+
+Nothing here sends a message: Home Assistant only receives.
 
 Errors of the server come as {"error": "<German text>"}; that text is passed on as is.
 """
@@ -49,6 +51,13 @@ class Latest:
     message: dict[str, Any] | None
     announce: dict[str, Any] | None
     items: list[dict[str, Any]] | None = None   # sent since "after", oldest first; None: old server
+
+
+def kind_of(item: dict[str, Any]) -> str:
+    """What a message is: "text", "image" (Patch 93) or "secret" (Patch 133)."""
+    if item.get("image"):
+        return "image"
+    return "secret" if "vault" in item else "text"   # null in "items": secret, without its cables
 
 
 def normalize_server(url: str) -> str:
@@ -125,14 +134,22 @@ class CircleCastApi:
         return Latest(message=data.get("message"), announce=data.get("announce"), items=items if isinstance(items, list) else None)
 
     async def status(self) -> dict[str, Any]:
-        """Daily limit, waiting message and quiet hours of this device."""
+        """Quiet hours, countdown, channels and circles of this device."""
         _, data, _ = await self._request("POST", "/api/status", {"details": True})
         return data or {}
 
-    async def send(self, text: str) -> dict[str, Any]:
-        """Puts a message into the circle's queue; returns the new status."""
-        _, data, _ = await self._request("POST", "/api/send", {"text": text})
-        return (data or {}).get("status") or {}
+    async def image(self, ref: str) -> bytes:
+        """The JPEG of a picture message; ref: its "image" in latest."""
+        try:
+            async with self._session.request(
+                "GET", f"{self._server}/api/device/image?id={quote(ref)}",
+                headers={"Authorization": f"Bearer {self._device_id}:{self._token}"}, timeout=TIMEOUT,
+            ) as resp:
+                if resp.status != 200:
+                    raise CircleCastError(f"Fehler {resp.status} vom Server.", resp.status)
+                return await resp.read()
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            raise CircleCastConnectionError(f"CircleCast nicht erreichbar: {err}") from err
 
     async def settings(self, channels: dict[str, dict[str, bool]]) -> dict[str, Any]:
         """Subscribes to channels or not and marks them important: {<id>: {subscribed, important}}."""

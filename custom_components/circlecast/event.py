@@ -1,5 +1,6 @@
 """Event "Message" for automations: fires on a new message or announcement of the circle
-(and of the circles this device reads along in, with circle_name / circle_tag / circle_color)."""
+(and of the circles this device reads along in, with circle_name / circle_tag / circle_color), and
+when a secret message is solved or lost."""
 
 from __future__ import annotations
 
@@ -9,7 +10,8 @@ from homeassistant.components.event import EventEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import EVENT_ANNOUNCEMENT, EVENT_MESSAGE
+from .api import kind_of
+from .const import EVENT_ANNOUNCEMENT, EVENT_MESSAGE, EVENT_SECRET_LOST, EVENT_SECRET_SOLVED
 from .coordinator import CircleCastConfigEntry, CircleCastCoordinator
 from .entity import CircleCastEntity
 
@@ -35,9 +37,11 @@ def circle_fields(item: dict) -> dict:
 
 
 class MessageEvent(CircleCastEntity, EventEntity):
-    """event_type "message" ({text, own, message_id, circle_*, source, channel_*}) or "announcement" ({text, until, circle_*})."""
+    """event_type "message" ({text, kind, message_id, circle_*, source, channel_*}), "announcement"
+    ({text, until, circle_*}), "secret_solved" or "secret_lost" ({text, message_id, circle_*, ...}): the
+    end of a secret message, while it is still the newest one."""
 
-    _attr_event_types = [EVENT_MESSAGE, EVENT_ANNOUNCEMENT]
+    _attr_event_types = [EVENT_MESSAGE, EVENT_ANNOUNCEMENT, EVENT_SECRET_SOLVED, EVENT_SECRET_LOST]
 
     def __init__(self, coordinator: CircleCastCoordinator, key: str) -> None:
         super().__init__(coordinator, key)
@@ -47,6 +51,13 @@ class MessageEvent(CircleCastEntity, EventEntity):
         if (data.message or {}).get("id"):
             self._seen.append(data.message["id"])
         self._announce_id = (data.announce or {}).get("id")
+        self._open_secret = self._open_id(data.message)
+
+    @staticmethod
+    def _open_id(message: dict | None) -> str | None:
+        """ID of the newest message if it is a secret one that is still open."""
+        message = message or {}
+        return message.get("id") if (message.get("vault") or {}).get("state") == "open" else None
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -59,9 +70,17 @@ class MessageEvent(CircleCastEntity, EventEntity):
                 continue
             self._seen.append(item["id"])
             self._trigger_event(EVENT_MESSAGE, {
-                "text": item.get("text"), "own": bool(item.get("own")), "message_id": item["id"], **circle_fields(item),
+                "text": item.get("text"), "kind": kind_of(item), "message_id": item["id"], **circle_fields(item),
             })
             self.async_write_ha_state()   # one state per event, so automations see each
+        message = data.message or {}
+        state = (message.get("vault") or {}).get("state")
+        if self._open_secret and message.get("id") == self._open_secret and state in ("cracked", "lost"):
+            self._trigger_event(EVENT_SECRET_SOLVED if state == "cracked" else EVENT_SECRET_LOST, {
+                "text": message.get("text"), "kind": "secret", "message_id": message["id"], **circle_fields(message),
+            })
+            self.async_write_ha_state()
+        self._open_secret = self._open_id(message)
         if announce.get("id") and announce["id"] != self._announce_id:
             self._announce_id = announce["id"]
             self._trigger_event(EVENT_ANNOUNCEMENT, {"text": announce.get("text"), "until": announce.get("until"), **circle_fields(announce)})

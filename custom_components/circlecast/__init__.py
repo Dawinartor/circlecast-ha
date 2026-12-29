@@ -1,7 +1,8 @@
 """CircleCast: Home Assistant as a device in a CircleCast circle.
 
-Joins with the same 6-digit PIN as a pager (type "ha"), shows the newest message, fires an
-event for automations, sends with notify.send_message and brings its own dashboard card.
+Joins with the same 6-digit PIN as a pager (type "ha"), shows the newest message (text, picture or
+secret message), fires an event for automations and brings its own dashboard card. It only
+receives: from 0.6.0 on nothing can be sent from Home Assistant.
 From 0.5.0 it hears new messages at once over IoT Hub (iothub.py) instead of asking every minute.
 """
 
@@ -13,19 +14,19 @@ from pathlib import Path
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from .api import CircleCastApi, CircleCastError
-from .const import CARD_FILE, CONF_DEVICE_ID, CONF_SERVER, CONF_TOKEN, DOMAIN, STATIC_URL
+from .const import CARD_FILE, CONF_DEVICE_ID, CONF_SERVER, CONF_TOKEN, DOMAIN, REMOVED_ENTITIES, STATIC_URL
 from .coordinator import CircleCastConfigEntry, CircleCastCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.EVENT, Platform.NOTIFY, Platform.SENSOR, Platform.TEXT]
+PLATFORMS = [Platform.EVENT, Platform.IMAGE, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
@@ -47,11 +48,21 @@ def _api(hass: HomeAssistant, entry: CircleCastConfigEntry) -> CircleCastApi:
     )
 
 
+@callback
+def _remove_old_entities(hass: HomeAssistant, entry: CircleCastConfigEntry) -> None:
+    """Sending is gone (0.6.0): its entities would stay behind as "no longer provided"."""
+    registry = er.async_get(hass)
+    for domain, key in REMOVED_ENTITIES:
+        if entity_id := registry.async_get_entity_id(domain, DOMAIN, f"{entry.entry_id}-{key}"):
+            registry.async_remove(entity_id)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: CircleCastConfigEntry) -> bool:
     """Starts listening for one circle (IoT Hub, else polling)."""
     coordinator = CircleCastCoordinator(hass, entry, _api(hass, entry))
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    _remove_old_entities(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(coordinator.async_stop_link)
     await coordinator.async_start_link()

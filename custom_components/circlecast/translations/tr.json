@@ -1,0 +1,175 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bir Circle’a katıl",
+        "description": "CircleCast moderatör sayfasında “Cihazlar” → “Cihaz ekle” altında bir PIN oluştur. 15 dakika geçerlidir ve Circle izin veriyorsa Home Assistant için de kullanılabilir. Home Assistant yalnızca alır, mesaj gönderemez.",
+        "data": {
+          "server": "Sunucu adresi",
+          "pin": "PIN"
+        },
+        "data_description": {
+          "server": "CircleCast adresi. Yalnızca Circle’ın başka bir yerde çalışıyorsa değiştir.",
+          "pin": "Moderatör sayfasındaki 6 haneli kod"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Yeniden katıl",
+        "description": "Home Assistant “{circle}” Circle’ından çıkarıldı. Moderatör sayfasından yeni bir PIN ile yeniden katıl.",
+        "data": {
+          "pin": "PIN"
+        }
+      },
+      "reconfigure": {
+        "title": "Sunucu adresini değiştir",
+        "description": "Örneğin kendi alan adına taşındıktan sonra. Eşleştirme korunur.",
+        "data": {
+          "server": "Sunucu adresi"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "CircleCast’e ulaşılamıyor. Adresi kontrol et.",
+      "invalid_pin": "PIN geçersiz, süresi dolmuş veya zaten kullanılmış. Moderatör sayfasında yeni bir tane oluştur.",
+      "apps_not_allowed": "Bu Circle’da uygulama ve Home Assistant açık değil.",
+      "too_many_attempts": "Çok fazla deneme. Bir dakika sonra tekrar dene.",
+      "not_in_circle": "Bu adreste bu cihaz Circle’da değil.",
+      "unknown": "Beklenmeyen hata: {error}",
+      "pin_format": "PIN 6 hanelidir.",
+      "circle_full": "Bu Circle dolu (12 cihaz). Biri ayrılırsa PIN 15 dakika içinde geçerli kalır.",
+      "wrong_pin_kind": "Bu PIN başka bir şey için. Katılma PIN’i değil, yeni cihaz için bir PIN oluştur."
+    },
+    "abort": {
+      "already_configured": "Bu cihaz zaten kurulu.",
+      "reauth_successful": "Yeniden Circle’dasın.",
+      "reconfigure_successful": "Sunucu adresi değiştirildi."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_message": {
+        "name": "Son mesaj",
+        "state_attributes": {
+          "message_id": {
+            "name": "Mesaj kimliği"
+          },
+          "sent_at": {
+            "name": "Gönderilme zamanı"
+          },
+          "announcement": {
+            "name": "Duyuru"
+          },
+          "announcement_until": {
+            "name": "Duyuru bitişi"
+          },
+          "quiet_from": {
+            "name": "Sessiz saatler başlangıcı"
+          },
+          "live": {
+            "name": "Canlı (IoT Hub)"
+          },
+          "quiet_until": {
+            "name": "Sessiz saatler bitişi"
+          },
+          "source": {
+            "name": "Kaynak"
+          },
+          "channel_name": {
+            "name": "Kanal"
+          },
+          "channel_tag": {
+            "name": "Kanal etiketi"
+          },
+          "channel_color": {
+            "name": "Kanal rengi"
+          },
+          "joined_at": {
+            "name": "Circle’a katılma"
+          },
+          "listening": {
+            "name": "Ayrıca okuduğu Circle’lar"
+          },
+          "countdown_label": {
+            "name": "Geri sayım"
+          },
+          "countdown_date": {
+            "name": "Geri sayım tarihi"
+          },
+          "kind": {
+            "name": "Tür",
+            "state": {
+              "text": "Metin",
+              "image": "Resim",
+              "secret": "Gizli mesaj"
+            }
+          },
+          "secret_state": {
+            "name": "Gizli mesaj",
+            "state": {
+              "open": "Açık",
+              "cracked": "Çözüldü",
+              "lost": "Kaybedildi"
+            }
+          },
+          "secret_right": {
+            "name": "Doğru yuvadaki kablolar"
+          },
+          "secret_total": {
+            "name": "Kablolar"
+          },
+          "secret_cables": {
+            "name": "Kablolar (kart için)"
+          },
+          "announcement_circle_tag": {
+            "name": "Duyuru: Circle etiketi"
+          },
+          "announcement_circle_color": {
+            "name": "Duyuru: Circle rengi"
+          }
+        }
+      }
+    },
+    "event": {
+      "message": {
+        "name": "Mesaj",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "message": "Mesaj",
+              "announcement": "Duyuru",
+              "secret_solved": "Gizli mesaj çözüldü",
+              "secret_lost": "Gizli mesaj kaybedildi"
+            }
+          }
+        }
+      }
+    },
+    "image": {
+      "picture": {
+        "name": "Resim"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kanallar",
+        "description": "Circle’ının aldığı kanallar. Önemli kanallar Circle mesajları gibi 30 dakika son mesaj olarak kalır, diğerleri yerini bırakır. {error}",
+        "data": {
+          "subscribed": "Abone olunan",
+          "important": "Önemli"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "CircleCast’e ulaşılamıyor.",
+      "not_in_circle": "Bu cihaz artık Circle’da değil.",
+      "unknown": "Beklenmeyen hata: {error}"
+    },
+    "abort": {
+      "no_channels": "Circle’ının henüz kanalı yok.",
+      "cannot_connect": "CircleCast’e ulaşılamıyor.",
+      "not_in_circle": "Bu cihaz artık Circle’da değil."
+    }
+  }
+}

@@ -3,8 +3,8 @@
 From integration 0.5.0 (server from Patch 80) Home Assistant has its own IoT Hub identity and
 listens for a nudge in its device twin (iothub.py): each new message or announcement is fetched
 right when it comes, and otherwise it only asks every 30 minutes. Without that connection (older
-server, or while it is down) it asks every minute as before. Status every 10 minutes either way
-at most, and after sending.
+server, or while it is down) it asks every minute as before. While a
+secret message is open it asks every 5 minutes, for its cables. Status every 10 minutes at most.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 
 from .api import CircleCastApi, CircleCastAuthError, CircleCastConnectionError, CircleCastError
 from .const import (
-    CONF_DEVICE_ID, CONF_IOT_DEVICE, CONF_IOT_HOST, CONF_IOT_KEY, DOMAIN, LINKED_INTERVAL, STATUS_INTERVAL, UPDATE_INTERVAL,
+    CONF_DEVICE_ID, CONF_IOT_DEVICE, CONF_IOT_HOST, CONF_IOT_KEY, DOMAIN, LINKED_INTERVAL, SECRET_INTERVAL, STATUS_INTERVAL, UPDATE_INTERVAL,
 )
 from .iothub import IoTHubLink
 
@@ -38,7 +38,7 @@ type CircleCastConfigEntry = ConfigEntry[CircleCastCoordinator]
 class CircleCastData:
     """What the server said last."""
 
-    message: dict[str, Any] | None = None    # {id, text, own, at, circle?}
+    message: dict[str, Any] | None = None    # {id, text, at, circle?, image?, vault?}
     announce: dict[str, Any] | None = None   # {id, text, until, circle?} while it runs
     status: dict[str, Any] = field(default_factory=dict)
     # Messages sent since the previous poll, oldest first (one event each); None: old server
@@ -119,9 +119,14 @@ class CircleCastCoordinator(DataUpdateCoordinator[CircleCastData]):
     @callback
     def _handle_connected(self, connected: bool) -> None:
         # Connected: catch up once and then only every 30 minutes; lost: every minute again
-        self.update_interval = LINKED_INTERVAL if connected else UPDATE_INTERVAL
+        self._set_interval(connected)
         self.hass.async_create_task(self.async_request_refresh())
         self.async_update_listeners()   # the sensor shows "live"
+
+    def _set_interval(self, connected: bool, data: CircleCastData | None = None) -> None:
+        message = (data or self.data or CircleCastData()).message or {}
+        secret_open = (message.get("vault") or {}).get("state") == "open"
+        self.update_interval = UPDATE_INTERVAL if not connected else SECRET_INTERVAL if secret_open else LINKED_INTERVAL
 
     @callback
     def _handle_refused(self) -> None:
@@ -166,21 +171,5 @@ class CircleCastCoordinator(DataUpdateCoordinator[CircleCastData]):
             self._link_tried_at is not None and now - self._link_tried_at >= LINK_RETRY
         ):
             self.hass.async_create_task(self.async_start_link())
+        self._set_interval(self.live, data)
         return data
-
-    async def async_send(self, text: str) -> None:
-        """Sends a message and updates "sent today" right away."""
-        try:
-            status = await self.api.send(text)
-        except CircleCastAuthError:
-            self.config_entry.async_start_reauth(self.hass)
-            raise
-        if status:
-            data = self.data or CircleCastData()
-            before = data.status or {}
-            # The answer of /api/send has no details (quiet hours, channels, "Im Circle seit"):
-            # keep them from the last status, else the attributes are empty until the next one
-            self.async_set_updated_data(CircleCastData(message=data.message, announce=data.announce, items=[], status=before | status | {
-                "settings": before.get("settings"),
-                "device": (before.get("device") or {}) | (status.get("device") or {}),
-            }))

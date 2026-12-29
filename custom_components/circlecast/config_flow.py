@@ -1,4 +1,4 @@
-"""Joining a circle with the 6-digit PIN from the admin page ("Pager hinzufügen").
+"""Joining a circle with the 6-digit PIN from the moderator page ("Gerät hinzufügen").
 
 - user:        server address + PIN -> POST /api/claim type "ha"
 - reauth:      the device was removed from the circle -> join again with a new PIN
@@ -33,6 +33,10 @@ def _error_key(err: CircleCastError) -> str:
         return "cannot_connect"
     if err.status == 403 and "freigeschaltet" in str(err):
         return "apps_not_allowed"
+    if err.status == 403 and "voll" in str(err):
+        return "circle_full"   # 12 devices (Patch 126); the PIN still works once there is room
+    if err.status == 400 and "PIN" in str(err):
+        return "wrong_pin_kind"   # for joining with a device that is in a circle (Patch 115), or an operator pager
     if err.status == 403:
         return "invalid_pin"
     if err.status == 429:

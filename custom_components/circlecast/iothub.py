@@ -3,8 +3,8 @@
 Home Assistant has its own IoT Hub identity (POST /api/device/iot) and keeps one MQTT connection
 over WebSockets (port 443, passes most firewalls). It only listens to its device twin: when the
 desired property "nudge" changes, a message or announcement is waiting, and the coordinator
-fetches it right away (GET /api/device/latest). Nothing else goes over this connection; sending
-still uses the HTTP API. A nudge costs IoT Hub one message, asking every minute cost 1,440
+fetches it right away (GET /api/device/latest). Nothing else
+goes over this connection. A nudge costs IoT Hub one message, asking every minute cost 1,440
 function calls a day.
 
 paho runs its own thread; everything it reports is handed to Home Assistant's event loop.

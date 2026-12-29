@@ -26,11 +26,19 @@ CONF_IMPORTANT = "important"
 UPDATE_INTERVAL = timedelta(seconds=60)
 # Connected to IoT Hub: new messages come as a nudge, asking only now and then to be sure
 LINKED_INTERVAL = timedelta(minutes=30)
-# "Sent today" and the quiet hours (POST /api/status) change rarely: every 10 minutes and after sending
+# While a secret message is open (server from Patch 133): there is a nudge when it appears and when it is
+# over, but none for every cable, so its progress is asked for a bit more often
+SECRET_INTERVAL = timedelta(minutes=5)
+# Quiet hours, countdown and channels (POST /api/status) change rarely: every 10 minutes
 STATUS_INTERVAL = timedelta(minutes=10)
 
 EVENT_MESSAGE = "message"
 EVENT_ANNOUNCEMENT = "announcement"
+EVENT_SECRET_SOLVED = "secret_solved"
+EVENT_SECRET_LOST = "secret_lost"
+
+# Entities of older versions that could send, or counted what was sent (up to 0.5.3): (domain, key)
+REMOVED_ENTITIES = (("notify", "send"), ("text", "send_text"), ("sensor", "sent_today"))
 
 # The dashboard card is served by the integration itself
 STATIC_URL = "/circlecast_static"

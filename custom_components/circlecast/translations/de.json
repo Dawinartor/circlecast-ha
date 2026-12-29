@@ -3,19 +3,19 @@
     "step": {
       "user": {
         "title": "Einem Circle beitreten",
-        "description": "Erzeuge in der CircleCast-Admin-Seite unter „Pager hinzufügen“ eine PIN. Sie gilt 15 Minuten und auch für Home Assistant.",
+        "description": "Erzeuge auf der Moderator-Seite von CircleCast unter „Geräte“ → „Gerät hinzufügen“ eine PIN. Sie gilt 15 Minuten und auch für Home Assistant, wenn der Circle es erlaubt. Home Assistant empfängt nur, senden kann es nicht.",
         "data": {
           "server": "Server-Adresse",
           "pin": "PIN"
         },
         "data_description": {
           "server": "Adresse von CircleCast. Nur ändern, wenn dein Circle woanders läuft.",
-          "pin": "6-stelliger Code aus der Admin-Seite"
+          "pin": "6-stelliger Code von der Moderator-Seite"
         }
       },
       "reauth_confirm": {
         "title": "Neu beitreten",
-        "description": "Home Assistant wurde aus dem Circle „{circle}“ entfernt. Mit einer neuen PIN aus der Admin-Seite trittst du wieder bei.",
+        "description": "Home Assistant wurde aus dem Circle „{circle}“ entfernt. Mit einer neuen PIN von der Moderator-Seite trittst du wieder bei.",
         "data": {
           "pin": "PIN"
         }
@@ -30,12 +30,14 @@
     },
     "error": {
       "cannot_connect": "CircleCast ist nicht erreichbar. Adresse prüfen.",
-      "invalid_pin": "PIN ungültig, abgelaufen oder schon verwendet. In der Admin-Seite eine neue erzeugen.",
+      "invalid_pin": "PIN ungültig, abgelaufen oder schon verwendet. Auf der Moderator-Seite eine neue erzeugen.",
       "apps_not_allowed": "In diesem Circle sind App und Home Assistant nicht freigeschaltet.",
       "too_many_attempts": "Zu viele Versuche. Bitte in einer Minute erneut probieren.",
       "not_in_circle": "Unter dieser Adresse ist dieses Gerät nicht im Circle.",
       "unknown": "Unerwarteter Fehler: {error}",
-      "pin_format": "Die PIN hat 6 Ziffern."
+      "pin_format": "Die PIN hat 6 Ziffern.",
+      "circle_full": "Dieser Circle ist voll (12 Geräte). Die PIN gilt innerhalb der 15 Minuten weiter, falls jemand geht.",
+      "wrong_pin_kind": "Diese PIN ist für etwas anderes. Erzeuge eine für ein neues Gerät, nicht eine zum Beitreten."
     },
     "abort": {
       "already_configured": "Dieses Gerät ist schon eingerichtet.",
@@ -50,9 +52,6 @@
         "state_attributes": {
           "message_id": {
             "name": "Nachrichten-ID"
-          },
-          "own": {
-            "name": "Eigene Nachricht"
           },
           "sent_at": {
             "name": "Gesendet um"
@@ -95,27 +94,37 @@
           },
           "countdown_date": {
             "name": "Countdown-Datum"
-          }
-        }
-      },
-      "sent_today": {
-        "name": "Heute gesendet",
-        "unit_of_measurement": "Nachrichten",
-        "state_attributes": {
-          "max_per_day": {
-            "name": "Tageslimit"
           },
-          "remaining_today": {
-            "name": "Heute noch"
+          "kind": {
+            "name": "Art",
+            "state": {
+              "text": "Text",
+              "image": "Bild",
+              "secret": "Geheime Nachricht"
+            }
           },
-          "waiting": {
-            "name": "Wartet"
+          "secret_state": {
+            "name": "Geheime Nachricht",
+            "state": {
+              "open": "Offen",
+              "cracked": "Geknackt",
+              "lost": "Verloren"
+            }
           },
-          "waiting_position": {
-            "name": "Platz in der Warteschlange"
+          "secret_right": {
+            "name": "Kabel in der richtigen Buchse"
           },
-          "queue_length": {
-            "name": "Warteschlange"
+          "secret_total": {
+            "name": "Kabel"
+          },
+          "secret_cables": {
+            "name": "Kabel (für die Karte)"
+          },
+          "announcement_circle_tag": {
+            "name": "Durchsage: Circle-Kennung"
+          },
+          "announcement_circle_color": {
+            "name": "Durchsage: Circle-Farbe"
           }
         }
       }
@@ -127,20 +136,17 @@
           "event_type": {
             "state": {
               "message": "Nachricht",
-              "announcement": "Durchsage"
+              "announcement": "Durchsage",
+              "secret_solved": "Geheime Nachricht geknackt",
+              "secret_lost": "Geheime Nachricht verloren"
             }
           }
         }
       }
     },
-    "notify": {
-      "send": {
-        "name": "Senden"
-      }
-    },
-    "text": {
-      "send_text": {
-        "name": "Nachricht senden"
+    "image": {
+      "picture": {
+        "name": "Bild"
       }
     }
   },
